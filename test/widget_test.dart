@@ -96,6 +96,8 @@ void main() {
       expect(find.text('DILNIP 20MG'), findsOneWidget);
       expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
       expect(find.text('Test Notification'), findsOneWidget);
+      expect(find.text('PDF / Backup Data'), findsOneWidget);
+      expect(find.text('Insert PDF'), findsOneWidget);
       expect(find.text('Mark Taken'), findsNothing);
 
       // Switch to Medications tab and verify clean layout without clipping or Mark Taken.
@@ -114,6 +116,15 @@ void main() {
       expect(find.text("Dad's Prescription"), findsOneWidget);
       await tester.ensureVisible(find.text('Dental Checkup'));
       expect(find.text('Dental Checkup'), findsOneWidget);
+
+      // Open "+ Add Medicine / Checkup" sheet and verify Import PDF / Backup Data option.
+      await tester.ensureVisible(find.text('Add Medicine / Checkup'));
+      await tester.tap(find.text('Add Medicine / Checkup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Reminder for Dad'), findsOneWidget);
+      expect(find.text('Import PDF / Backup Data'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Add Reminder for Dad'))).pop();
+      await tester.pumpAndSettle();
 
       // Open Reminders tab and verify Medicine Reminders view renders.
       await tester.tap(find.text('Reminders'));

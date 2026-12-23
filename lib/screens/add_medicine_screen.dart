@@ -1,13 +1,13 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/medicine.dart';
 import '../services/database_service.dart';
+import '../services/image_service.dart';
 import '../services/notification_service.dart';
 import '../utils/constants.dart';
 import '../utils/date_utils.dart';
+import '../widgets/rx_image.dart';
 import 'prescription_view_screen.dart';
 
 /// Elderly-friendly form screen to add or edit a parent's medicine schedule,
@@ -523,7 +523,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     final parentRxPaths = db.isInitialized
         ? db
               .getParentPrescriptionPaths(_selectedParent)
-              .where((p) => File(p).existsSync())
+              .where((p) => ImageService.instance.imageExists(p))
               .toList()
         : const <String>[];
     final hasRx = parentRxPaths.isNotEmpty;
@@ -541,15 +541,30 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
           if (hasRx)
             Stack(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(
-                    File(parentRxPaths.first),
+                if (ImageService.isPdfPath(parentRxPaths.first))
+                  Container(
                     width: 56,
                     height: 56,
-                    fit: BoxFit.cover,
+                    decoration: BoxDecoration(
+                      color: AppConstants.urgentRedBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.picture_as_pdf_rounded,
+                      color: AppConstants.urgentRed,
+                      size: 30,
+                    ),
+                  )
+                else
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: RxImage(
+                      path: parentRxPaths.first,
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                ),
                 if (parentRxPaths.length > 1)
                   Positioned(
                     right: 2,

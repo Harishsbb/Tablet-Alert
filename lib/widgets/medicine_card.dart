@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../models/medicine.dart';
 import '../services/database_service.dart';
+import '../services/image_service.dart';
 import '../utils/constants.dart';
 import '../utils/date_utils.dart';
+import 'rx_image.dart';
 
 /// Clean, responsive mobile-first medicine card:
 /// Row 1: Prescription thumbnail/icon + full-width medicine name & dosage + chevron
@@ -38,7 +38,7 @@ class MedicineCard extends StatelessWidget {
 
     final effectiveRxPaths = db
         .getEffectivePrescriptionPaths(medicine)
-        .where((p) => File(p).existsSync())
+        .where((p) => ImageService.instance.imageExists(p))
         .toList();
     final hasPrescription = effectiveRxPaths.isNotEmpty;
 
@@ -198,19 +198,52 @@ class MedicineCard extends StatelessWidget {
 
   Widget _buildThumbnail(bool hasPrescription, List<String> effectiveRxPaths) {
     if (hasPrescription && effectiveRxPaths.isNotEmpty) {
+      final firstPath = effectiveRxPaths.first;
+      final isPdf = ImageService.isPdfPath(firstPath);
       return GestureDetector(
         onTap: onViewPrescription ?? onTapDetails,
         child: Stack(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.file(
-                File(effectiveRxPaths.first),
+            if (isPdf)
+              Container(
                 width: 58,
                 height: 58,
-                fit: BoxFit.cover,
+                decoration: BoxDecoration(
+                  color: AppConstants.urgentRedBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppConstants.urgentRed.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.picture_as_pdf_rounded,
+                      size: 26,
+                      color: AppConstants.urgentRed,
+                    ),
+                    Text(
+                      'PDF',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.urgentRed,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: RxImage(
+                  path: firstPath,
+                  width: 58,
+                  height: 58,
+                  fit: BoxFit.cover,
+                ),
               ),
-            ),
             if (effectiveRxPaths.length > 1)
               Positioned(
                 left: 3,

@@ -78,6 +78,12 @@ class NotificationService {
 
     await _initTimeZone();
 
+    if (kIsWeb) {
+      _notificationsGranted = true;
+      _initialized = true;
+      return;
+    }
+
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -161,7 +167,7 @@ class NotificationService {
   }
 
   Future<void> refreshPermissionStatus() async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb) return;
     final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -409,6 +415,7 @@ class NotificationService {
   // ---------------------------------------------------------------------------
 
   Future<void> scheduleMedicineNotifications(Medicine medicine) async {
+    if (kIsWeb) return;
     await cancelMedicineNotifications(medicine.id);
     if (!medicine.isActive) return;
 
@@ -421,6 +428,7 @@ class NotificationService {
   }
 
   Future<void> cancelMedicineNotifications(String medicineId) async {
+    if (kIsWeb) return;
     for (int daysLeft = 0; daysLeft <= 5; daysLeft++) {
       await _safeCancel(medicineEndDateNotificationId(medicineId, daysLeft));
     }
@@ -438,6 +446,7 @@ class NotificationService {
   }
 
   Future<void> scheduleCheckupNotifications(Checkup checkup) async {
+    if (kIsWeb) return;
     await cancelCheckupNotifications(checkup.id);
     final specs = buildCheckupReminderSpecs(checkup);
     for (final spec in specs) {
@@ -446,6 +455,7 @@ class NotificationService {
   }
 
   Future<void> cancelCheckupNotifications(String checkupId) async {
+    if (kIsWeb) return;
     for (int slot = 0; slot < 3; slot++) {
       await _safeCancel(checkupNotificationId(checkupId, slot));
     }
@@ -459,6 +469,7 @@ class NotificationService {
     if (!_initialized) {
       await init();
     }
+    if (kIsWeb) return;
     await refreshPermissionStatus();
 
     try {
@@ -495,6 +506,7 @@ class NotificationService {
   }
 
   Future<void> _scheduleSpec(ScheduledNotificationSpec spec) async {
+    if (kIsWeb) return;
     try {
       final tzScheduledDate = tz.TZDateTime.from(spec.scheduledAt, tz.local);
       final details = NotificationDetails(

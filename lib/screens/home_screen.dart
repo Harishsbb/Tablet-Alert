@@ -1,10 +1,10 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../models/checkup.dart';
 import '../models/medicine.dart';
+import '../services/data_transfer_service.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
 import '../services/notification_service.dart';
@@ -13,6 +13,7 @@ import '../utils/date_utils.dart';
 import '../widgets/checkup_card.dart';
 import '../widgets/dashboard_card.dart';
 import '../widgets/medicine_card.dart';
+import '../widgets/rx_image.dart';
 import 'add_checkup_screen.dart';
 import 'add_medicine_screen.dart';
 import 'medicine_details_screen.dart';
@@ -224,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ...todaysMedicines.map((med) {
                         final effectiveRxPages = db
                             .getEffectivePrescriptionPaths(med)
-                            .where((p) => File(p).existsSync())
+                            .where((p) => ImageService.instance.imageExists(p))
                             .toList();
                         return MedicineCard(
                           medicine: med,
@@ -247,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 18),
 
-                    // Primary Add Button + Test Notification Button
+                    // Primary Add Button + Test Notification + Share / Download Data
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final addButton = SizedBox(
@@ -265,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         );
                         final testButton = SizedBox(
-                          height: 58,
+                          height: 54,
                           child: OutlinedButton.icon(
                             onPressed: _triggerTestNotification,
                             style: OutlinedButton.styleFrom(
@@ -273,24 +274,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                             icon: const Icon(
                               Icons.notifications_active_outlined,
-                              size: 23,
+                              size: 22,
                             ),
                             label: const Text(
                               'Test Notification',
                               style: TextStyle(
-                                fontSize: 16.5,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        );
+                        final dataButton = SizedBox(
+                          height: 54,
+                          child: OutlinedButton.icon(
+                            onPressed: _showDataAndPdfSheet,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: AppConstants.white,
+                            ),
+                            icon: const Icon(
+                              Icons.picture_as_pdf_outlined,
+                              size: 22,
+                            ),
+                            label: const Text(
+                              'PDF / Backup Data',
+                              style: TextStyle(
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         );
 
-                        if (constraints.maxWidth >= 600) {
-                          return Row(
+                        if (constraints.maxWidth >= 720) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(flex: 3, child: addButton),
-                              const SizedBox(width: 12),
-                              Expanded(flex: 2, child: testButton),
+                              addButton,
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(child: testButton),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: dataButton),
+                                ],
+                              ),
                             ],
                           );
                         }
@@ -300,6 +328,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             addButton,
                             const SizedBox(height: 10),
                             testButton,
+                            const SizedBox(height: 10),
+                            dataButton,
                           ],
                         );
                       },
@@ -317,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildParentPrescriptionCard(DatabaseService db) {
     final rxPages = db
         .getParentPrescriptionPaths(_selectedParent)
-        .where((p) => File(p).existsSync())
+        .where((p) => ImageService.instance.imageExists(p))
         .toList();
     final hasRx = rxPages.isNotEmpty;
 
@@ -390,6 +420,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 itemCount: rxPages.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
+                  final itemPath = rxPages[index];
+                  final isPdf = ImageService.isPdfPath(itemPath);
                   return GestureDetector(
                     onTap: () => _openParentPrescriptionViewer(
                       rxPages,
@@ -397,15 +429,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     child: Stack(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.file(
-                            File(rxPages[index]),
+                        if (isPdf)
+                          Container(
                             width: 82,
                             height: 96,
-                            fit: BoxFit.cover,
+                            decoration: BoxDecoration(
+                              color: AppConstants.urgentRedBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppConstants.urgentRed.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            child: const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  size: 34,
+                                  color: AppConstants.urgentRed,
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'PDF',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppConstants.urgentRed,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: RxImage(
+                              path: itemPath,
+                              width: 82,
+                              height: 96,
+                              fit: BoxFit.cover,
+                            ),
                           ),
-                        ),
                         Positioned(
                           left: 4,
                           bottom: 4,
@@ -419,7 +485,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Page ${index + 1}',
+                              isPdf ? 'PDF ${index + 1}' : 'Page ${index + 1}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -459,46 +525,62 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   icon: const Icon(Icons.add_a_photo_outlined, size: 20),
                   label: const Text(
-                    'Add Page',
+                    'Add Page / PDF',
                     style: TextStyle(fontSize: 15),
                   ),
                 ),
               ],
             ),
           ] else
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _addPrescriptionPages(fromCamera: false),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(100, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: const Icon(Icons.photo_library_outlined, size: 21),
-                    label: const Text(
-                      'Gallery',
-                      style: TextStyle(fontSize: 15),
+                OutlinedButton.icon(
+                  onPressed: () => _addPrescriptionPages(source: 'gallery'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(110, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
+                  icon: const Icon(Icons.photo_library_outlined, size: 20),
+                  label: const Text(
+                    'Gallery',
+                    style: TextStyle(fontSize: 15),
+                  ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _addPrescriptionPages(fromCamera: true),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(100, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                ElevatedButton.icon(
+                  onPressed: () => _addPrescriptionPages(source: 'camera'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(110, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    icon: const Icon(Icons.camera_alt_outlined, size: 21),
-                    label: const Text(
-                      'Camera',
-                      style: TextStyle(fontSize: 15),
+                  ),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 20),
+                  label: const Text(
+                    'Camera',
+                    style: TextStyle(fontSize: 15),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _addPrescriptionPages(source: 'pdf'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(120, 48),
+                    foregroundColor: AppConstants.urgentRed,
+                    side: BorderSide(
+                      color: AppConstants.urgentRed.withValues(alpha: 0.45),
+                      width: 1.4,
                     ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                  label: const Text(
+                    'Insert PDF',
+                    style: TextStyle(fontSize: 15),
                   ),
                 ),
               ],
@@ -1159,7 +1241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         children: filtered.map((med) {
                           final effectiveRxPages = db
                               .getEffectivePrescriptionPaths(med)
-                              .where((p) => File(p).existsSync())
+                              .where((p) => ImageService.instance.imageExists(p))
                               .toList();
                           return MedicineCard(
                             medicine: med,
@@ -1677,6 +1759,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _buildDataAndPdfCard(),
                   ],
                 ),
               ),
@@ -1684,6 +1768,71 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDataAndPdfCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppConstants.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppConstants.lavenderBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Data Download & PDF Sharing',
+            style: TextStyle(
+              fontSize: 18.5,
+              fontWeight: FontWeight.w800,
+              color: AppConstants.textDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Download Mom & Dad\'s medicines, checkups, and prescriptions as a PDF report or offline backup file, or share directly with doctors/family.',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppConstants.textMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              ElevatedButton.icon(
+                onPressed: _sharePdfWithScopePrompt,
+                icon: const Icon(Icons.share_rounded),
+                label: const Text('Share PDF Report'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _downloadPdfWithScopePrompt,
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('Download PDF'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _downloadBackupData,
+                icon: const Icon(Icons.download_rounded),
+                label: const Text('Download Backup'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _shareBackupData,
+                icon: const Icon(Icons.ios_share_rounded),
+                label: const Text('Share Backup'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _restoreBackupData,
+                icon: const Icon(Icons.restore_rounded),
+                label: const Text('Restore Backup (JSON / PDF)'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1786,6 +1935,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------------
 
   Future<void> _triggerTestNotification() async {
+    if (kIsWeb) {
+      _showStatusSnack(
+        'Web preview active — install app-release.apk on Android for background reminders & alarms.',
+      );
+      return;
+    }
     final ok = await NotificationService.instance.showTestNotification(
       parentName: _selectedParent,
     );
@@ -1808,12 +1963,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<List<String>> _addPrescriptionPages({
-    required bool fromCamera,
+    required String source,
   }) async {
     try {
-      final newPaths = fromCamera
-          ? [?await ImageService.instance.captureFromCamera()]
-          : await ImageService.instance.pickMultipleFromGallery();
+      final List<String> newPaths;
+      if (source == 'pdf') {
+        final pdfResult = await ImageService.instance
+            .pickPdfPrescriptionWithBytes();
+        if (pdfResult == null) {
+          return DatabaseService.instance.getParentPrescriptionPaths(
+            _selectedParent,
+          );
+        }
+
+        // If the uploaded PDF is a Tablet Alert Health & Medicine Report PDF,
+        // automatically restore its medicines, checkups, and embedded pages!
+        final embeddedJson = DataTransferService.instance
+            .extractBackupBytesFromPdf(pdfResult.bytes);
+        if (embeddedJson != null) {
+          await ImageService.instance.deleteLocalImage(pdfResult.savedPath);
+          final summary = await DataTransferService.instance
+              .restoreFromBackupBytes(embeddedJson);
+          _switchToPopulatedParentIfEmpty();
+          _showStatusSnack(
+            'Imported ${summary.medicinesRestored} tablets & '
+            '${summary.checkupsRestored} checkups from backup PDF!',
+          );
+          return DatabaseService.instance.getParentPrescriptionPaths(
+            _selectedParent,
+          );
+        }
+
+        newPaths = [pdfResult.savedPath];
+      } else if (source == 'camera') {
+        newPaths = [?await ImageService.instance.captureFromCamera()];
+      } else {
+        newPaths = await ImageService.instance.pickMultipleFromGallery();
+      }
       if (newPaths.isEmpty) {
         return DatabaseService.instance.getParentPrescriptionPaths(
           _selectedParent,
@@ -1829,7 +2015,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              newPaths.length > 1
+              source == 'pdf'
+                  ? "PDF prescription saved for $_selectedParent!"
+                  : newPaths.length > 1
                   ? "Added ${newPaths.length} prescription pages for $_selectedParent!"
                   : "Prescription page added for $_selectedParent!",
             ),
@@ -1868,7 +2056,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                "Add Prescription Page for $_selectedParent",
+                "Add Prescription for $_selectedParent",
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -1882,7 +2070,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   color: AppConstants.primaryPurple,
                 ),
                 title: const Text(
-                  'Choose from Gallery (1 or more pages)',
+                  'Choose Photos from Gallery (1 or more)',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                 ),
                 onTap: () => Navigator.pop(ctx, 'gallery'),
@@ -1899,17 +2087,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
                 onTap: () => Navigator.pop(ctx, 'camera'),
               ),
+              ListTile(
+                leading: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: 30,
+                  color: AppConstants.urgentRed,
+                ),
+                title: const Text(
+                  'Insert PDF Prescription',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                ),
+                onTap: () => Navigator.pop(ctx, 'pdf'),
+              ),
             ],
           ),
         ),
       ),
     );
 
-    if (source == 'gallery') {
-      return _addPrescriptionPages(fromCamera: false);
-    }
-    if (source == 'camera') {
-      return _addPrescriptionPages(fromCamera: true);
+    if (source == 'gallery' || source == 'camera' || source == 'pdf') {
+      return _addPrescriptionPages(source: source!);
     }
     return DatabaseService.instance.getParentPrescriptionPaths(_selectedParent);
   }
@@ -1962,6 +2159,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
                 onTap: () => Navigator.pop(ctx, 'camera'),
               ),
+              ListTile(
+                leading: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: 30,
+                  color: AppConstants.urgentRed,
+                ),
+                title: const Text(
+                  'Insert PDF Prescription',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+                onTap: () => Navigator.pop(ctx, 'pdf'),
+              ),
             ],
           ),
         ),
@@ -1973,9 +2182,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return db.getParentPrescriptionPaths(_selectedParent);
     }
     try {
-      final newPath = source == 'camera'
-          ? await ImageService.instance.captureFromCamera()
-          : await ImageService.instance.pickFromGallery();
+      final String? newPath;
+      if (source == 'camera') {
+        newPath = await ImageService.instance.captureFromCamera();
+      } else if (source == 'pdf') {
+        final pdfResult = await ImageService.instance
+            .pickPdfPrescriptionWithBytes();
+        if (pdfResult == null) {
+          return db.getParentPrescriptionPaths(_selectedParent);
+        }
+        final embeddedJson = DataTransferService.instance
+            .extractBackupBytesFromPdf(pdfResult.bytes);
+        if (embeddedJson != null) {
+          await ImageService.instance.deleteLocalImage(pdfResult.savedPath);
+          final summary = await DataTransferService.instance
+              .restoreFromBackupBytes(embeddedJson);
+          _switchToPopulatedParentIfEmpty();
+          _showStatusSnack(
+            'Imported ${summary.medicinesRestored} tablets & '
+            '${summary.checkupsRestored} checkups from backup PDF!',
+          );
+          return db.getParentPrescriptionPaths(_selectedParent);
+        }
+        newPath = pdfResult.savedPath;
+      } else {
+        newPath = await ImageService.instance.pickFromGallery();
+      }
       if (newPath != null) {
         final oldPath = await db.replaceParentPrescriptionPage(
           _selectedParent,
@@ -1997,6 +2229,230 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
     return db.getParentPrescriptionPaths(_selectedParent);
+  }
+
+  void _showDataAndPdfSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Download & Share Data',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppConstants.textDark,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _SheetOptionTile(
+                icon: Icons.share_rounded,
+                title: 'Share Health Report (PDF)',
+                subtitle:
+                    'Send Mom & Dad\'s tablets, checkups & prescriptions via WhatsApp or Email',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _sharePdfWithScopePrompt();
+                },
+              ),
+              const SizedBox(height: 10),
+              _SheetOptionTile(
+                icon: Icons.picture_as_pdf_outlined,
+                title: 'Download Health Report (PDF)',
+                subtitle: 'Save a printable PDF report to Downloads',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _downloadPdfWithScopePrompt();
+                },
+              ),
+              const SizedBox(height: 10),
+              _SheetOptionTile(
+                icon: Icons.download_rounded,
+                title: 'Download Offline Backup (.json)',
+                subtitle:
+                    'Save all medicines, checkups, and prescriptions in one backup file',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _downloadBackupData();
+                },
+              ),
+              const SizedBox(height: 10),
+              _SheetOptionTile(
+                icon: Icons.restore_rounded,
+                title: 'Restore from Backup (.json / .pdf)',
+                subtitle:
+                    'Import tablets, checkups & prescriptions from a Tablet Alert backup file or exported PDF',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _restoreBackupData();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _pickPdfReportScope() async {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text(
+          'Select Report Scope',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'ALL'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Both Mom & Dad',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, AppConstants.parentMom),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Mom Only',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, AppConstants.parentDad),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Dad Only',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sharePdfWithScopePrompt() async {
+    final choice = await _pickPdfReportScope();
+    if (choice == null) return;
+    final filter = choice == 'ALL' ? null : choice;
+    try {
+      await DataTransferService.instance.sharePdfReport(parentFilter: filter);
+    } catch (e) {
+      _showStatusSnack('Could not share PDF report: $e', isError: true);
+    }
+  }
+
+  Future<void> _downloadPdfWithScopePrompt() async {
+    final choice = await _pickPdfReportScope();
+    if (choice == null) return;
+    final filter = choice == 'ALL' ? null : choice;
+    try {
+      final uri = await DataTransferService.instance.downloadPdfReport(
+        parentFilter: filter,
+      );
+      if (uri != null) {
+        _showStatusSnack('PDF report saved successfully!');
+      }
+    } catch (e) {
+      _showStatusSnack('Could not save PDF report: $e', isError: true);
+    }
+  }
+
+  Future<void> _downloadBackupData() async {
+    try {
+      final uri = await DataTransferService.instance.downloadBackup();
+      if (uri != null) {
+        _showStatusSnack('Offline backup downloaded successfully!');
+      }
+    } catch (e) {
+      _showStatusSnack('Could not download backup: $e', isError: true);
+    }
+  }
+
+  Future<void> _shareBackupData() async {
+    try {
+      await DataTransferService.instance.shareBackup();
+    } catch (e) {
+      _showStatusSnack('Could not share backup: $e', isError: true);
+    }
+  }
+
+  void _switchToPopulatedParentIfEmpty() {
+    final db = DatabaseService.instance;
+    final today = AppDateUtils.dateOnly(DateTime.now());
+    if (!mounted) return;
+    setState(() {
+      _now = DateTime.now();
+      final currentMeds = db.getScheduledMedicinesForParent(
+        _selectedParent,
+        date: today,
+      );
+      final currentCheckups = db.getUpcomingCheckupsForParent(
+        _selectedParent,
+        from: _now,
+      );
+      if (currentMeds.isEmpty && currentCheckups.isEmpty) {
+        final other = _selectedParent == AppConstants.parentMom
+            ? AppConstants.parentDad
+            : AppConstants.parentMom;
+        final otherMeds = db.getScheduledMedicinesForParent(
+          other,
+          date: today,
+        );
+        final otherCheckups = db.getUpcomingCheckupsForParent(
+          other,
+          from: _now,
+        );
+        if (otherMeds.isNotEmpty || otherCheckups.isNotEmpty) {
+          _selectedParent = other;
+        }
+      }
+    });
+  }
+
+  Future<void> _restoreBackupData() async {
+    try {
+      final summary = await DataTransferService.instance
+          .restoreBackupFromPicker();
+      if (summary == null) return;
+
+      _switchToPopulatedParentIfEmpty();
+
+      _showStatusSnack(
+        'Restored ${summary.medicinesRestored} medicines into tablet slots, '
+        '${summary.checkupsRestored} checkups, and '
+        '${summary.prescriptionFilesRestored} prescription files!',
+      );
+    } catch (e) {
+      _showStatusSnack('Could not restore backup: $e', isError: true);
+    }
+  }
+
+  void _showStatusSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(fontSize: 15.5)),
+        backgroundColor: isError
+            ? AppConstants.urgentRed
+            : AppConstants.successGreen,
+      ),
+    );
   }
 
   Future<List<String>> _deletePrescriptionPageAt(int index) async {
@@ -2045,7 +2501,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -2080,6 +2536,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   onTap: () {
                     Navigator.pop(ctx);
                     _openAddCheckup();
+                  },
+                ),
+                const SizedBox(height: 12),
+                _SheetOptionTile(
+                  icon: Icons.upload_file_rounded,
+                  title: 'Import PDF / Backup Data',
+                  subtitle:
+                      'Upload a Tablet Alert PDF report or .json backup to add tablets & checkups automatically',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _restoreBackupData();
                   },
                 ),
               ],

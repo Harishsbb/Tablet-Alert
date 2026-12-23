@@ -42,8 +42,11 @@ Managing elderly parents' medications shouldn't require cloud accounts or clutte
   - *1 day left* → *"Only 1 day left."*
   - *End date* → *"Medicine ends today!"*
 
-- **One Multi-Page Prescription Per Person**  
-  Upload Mom's or Dad's prescription **once** on the Home screen—even if it has **2 or more pages**. Select multiple photos from the Gallery or snap photos with the Camera, swipe between pages, zoom in, rotate, replace, or add new pages anytime. Every medicine added for that parent links to their prescription automatically.
+- **One Multi-Page Prescription Per Person (Images & PDF)**  
+  Upload Mom's or Dad's prescription **once** on the Home screen—whether it is **1 or more photos** or an **inserted `.pdf` document**. Select multiple photos from the Gallery, snap photos with the Camera, or **Insert PDF**, swipe between pages, zoom in, rotate, replace, or add new pages anytime. Every medicine added for that parent links to their prescription automatically.
+
+- **Data Download, Backup & PDF Sharing**  
+  Export and **Download** Mom & Dad's complete data as an offline `.json` backup (including all medicines, checkups, and prescription images/PDFs) or restore it anytime on another device. Generate and **Download / Share a PDF Health Report** (medicines, Morning/Evening/Night timings, checkups, and embedded prescription pages) via WhatsApp, Email, or Drive.
 
 - **Doctor Checkup Reminders**  
   Save upcoming hospital or doctor visits and receive automatic notifications **3 days before**, **1 day before**, and **on the appointment day**.

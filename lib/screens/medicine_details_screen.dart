@@ -1,12 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../models/medicine.dart';
 import '../services/database_service.dart';
+import '../services/image_service.dart';
 import '../services/notification_service.dart';
 import '../utils/constants.dart';
 import '../utils/date_utils.dart';
+import '../widgets/rx_image.dart';
 import 'add_medicine_screen.dart';
 import 'prescription_view_screen.dart';
 
@@ -51,7 +51,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
 
     final effectiveRxPaths = db
         .getEffectivePrescriptionPaths(medicine)
-        .where((p) => File(p).existsSync())
+        .where((p) => ImageService.instance.imageExists(p))
         .toList();
     final hasPrescription = effectiveRxPaths.isNotEmpty;
 
@@ -218,17 +218,56 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                     child: Stack(
                                       alignment: Alignment.bottomRight,
                                       children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                          child: Image.file(
-                                            File(effectiveRxPaths.first),
+                                        if (ImageService.isPdfPath(
+                                          effectiveRxPaths.first,
+                                        ))
+                                          Container(
                                             width: 210,
-                                            height: 220,
-                                            fit: BoxFit.cover,
+                                            height: 180,
+                                            padding: const EdgeInsets.all(16),
+                                            decoration: BoxDecoration(
+                                              color: AppConstants.urgentRedBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              border: Border.all(
+                                                color: AppConstants.urgentRed
+                                                    .withValues(alpha: 0.35),
+                                              ),
+                                            ),
+                                            child: const Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.picture_as_pdf_rounded,
+                                                  size: 56,
+                                                  color: AppConstants.urgentRed,
+                                                ),
+                                                SizedBox(height: 10),
+                                                Text(
+                                                  'PDF Prescription\nTap to View',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppConstants.textDark,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        else
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            child: RxImage(
+                                              path: effectiveRxPaths.first,
+                                              width: 210,
+                                              height: 220,
+                                              fit: BoxFit.cover,
+                                            ),
                                           ),
-                                        ),
                                         if (effectiveRxPaths.length > 1)
                                           Positioned(
                                             left: 10,

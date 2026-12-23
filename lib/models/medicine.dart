@@ -59,14 +59,32 @@ class Medicine {
   /// Clock time in minutes since midnight per slot (e.g. {'Morning': 480}).
   final Map<String, int> slotTimes;
 
+  /// Normalizes raw slot labels (e.g. 'Evening' -> 'Afternoon', case-insensitive).
+  static String? normalizeSlotName(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower == 'morning') return AppConstants.slotMorning;
+    if (lower == 'afternoon' ||
+        lower == 'evening' ||
+        lower == 'afternoon / evening' ||
+        lower == 'eve') {
+      return AppConstants.slotAfternoon;
+    }
+    if (lower == 'night' || lower == 'bedtime') return AppConstants.slotNight;
+    return null;
+  }
+
   /// Returns ordered active time slots (`Morning`, `Afternoon`, `Night`).
   List<String> get effectiveTimeSlots {
     if (timeSlots.isEmpty) {
       return [_inferSlotFromHour(hour)];
     }
+    final normalized = timeSlots
+        .map(normalizeSlotName)
+        .whereType<String>()
+        .toSet();
     final ordered = <String>[];
     for (final slot in AppConstants.timeSlots) {
-      if (timeSlots.contains(slot)) {
+      if (normalized.contains(slot)) {
         ordered.add(slot);
       }
     }
