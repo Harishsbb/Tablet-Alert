@@ -1,0 +1,161 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mom_dad_health_reminder/main.dart';
+import 'package:mom_dad_health_reminder/models/checkup.dart';
+import 'package:mom_dad_health_reminder/models/medicine.dart';
+import 'package:mom_dad_health_reminder/screens/add_medicine_screen.dart';
+import 'package:mom_dad_health_reminder/services/database_service.dart';
+import 'package:mom_dad_health_reminder/utils/constants.dart';
+import 'package:mom_dad_health_reminder/utils/date_utils.dart';
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('health_reminder_ui_test_');
+    await DatabaseService.instance.initForTesting(tempDir.path);
+  });
+
+  tearDown(() async {
+    await DatabaseService.instance.closeForTesting();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  testWidgets(
+    'mobile layout renders cleanly without overflow, shows prescription section & Test Notification',
+    timeout: const Timeout(Duration(seconds: 15)),
+    (WidgetTester tester) async {
+      // Simulate narrow mobile phone screen (360x780).
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final today = AppDateUtils.dateOnly(DateTime.now());
+      final db = DatabaseService.instance;
+
+      await tester.runAsync(() async {
+        await db.saveMedicine(
+          Medicine(
+            id: 'ui-mom-1',
+            parentName: AppConstants.parentMom,
+            medicineName: 'DILNIP 20MG',
+            dosage: '1 tablet',
+            hour: 8,
+            minute: 0,
+            repeatFrequency: AppConstants.freqDaily,
+            customDays: const [],
+            startDate: today.subtract(const Duration(days: 2)),
+            endDate: today.add(const Duration(days: 14)),
+            timeSlots: const [AppConstants.slotMorning],
+          ),
+        );
+        await db.saveMedicine(
+          Medicine(
+            id: 'ui-mom-2',
+            parentName: AppConstants.parentMom,
+            medicineName: 'ETILOF CR 1.5MG',
+            dosage: '1 tablet',
+            hour: 8,
+            minute: 0,
+            repeatFrequency: AppConstants.freqDaily,
+            customDays: const [],
+            startDate: today,
+            endDate: today.add(const Duration(days: 29)),
+            timeSlots: const [AppConstants.slotMorning, AppConstants.slotNight],
+            slotTimes: const {
+              AppConstants.slotMorning: 8 * 60,
+              AppConstants.slotNight: 21 * 60,
+            },
+          ),
+        );
+        await db.saveCheckup(
+          Checkup(
+            id: 'ui-dad-1',
+            parentName: AppConstants.parentDad,
+            checkupTitle: 'Dental Checkup',
+            doctorOrHospital: 'Dr. Rao Clinic',
+            appointmentDateTime: today.add(const Duration(days: 5, hours: 10)),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(const MomDadHealthReminderApp());
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(AppConstants.appName), findsOneWidget);
+      expect(find.text("Mom's Prescription"), findsOneWidget);
+      expect(find.text("Today's Tablet Count"), findsOneWidget);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Evening'), findsOneWidget);
+      expect(find.text('Night'), findsOneWidget);
+      expect(find.text('DILNIP 20MG'), findsOneWidget);
+      expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
+      expect(find.text('Test Notification'), findsOneWidget);
+      expect(find.text('Mark Taken'), findsNothing);
+
+      // Switch to Medications tab and verify clean layout without clipping or Mark Taken.
+      await tester.tap(find.text('Medications'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('DILNIP 20MG'), findsOneWidget);
+      expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
+      expect(find.text('Mark Taken'), findsNothing);
+
+      // Switch to Dad tab and verify Dad's prescription & checkup separation.
+      await tester.tap(find.text('Home'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(find.text('Dad'));
+      await tester.tap(find.text('Dad'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Dad's Prescription"), findsOneWidget);
+      await tester.ensureVisible(find.text('Dental Checkup'));
+      expect(find.text('Dental Checkup'), findsOneWidget);
+
+      // Open Reminders tab and verify Medicine Reminders view renders.
+      await tester.tap(find.text('Reminders'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Medicine Reminders'), findsOneWidget);
+      expect(find.text('Upcoming Alerts'), findsOneWidget);
+    },
+  );
+
+  testWidgets('AddMedicineScreen supports Morning, Afternoon, Night multi-selection and 1 Month chip', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppConstants.buildTheme(),
+        home: const AddMedicineScreen(initialParent: AppConstants.parentMom),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('Afternoon / Evening'), findsOneWidget);
+    expect(find.text('Night'), findsOneWidget);
+
+    // Select Afternoon / Evening and Night in addition to Morning.
+    await tester.tap(find.text('Afternoon / Evening'));
+    await tester.tap(find.text('Night'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Verify 1 Month supply chip sets 30-day course.
+    await tester.ensureVisible(find.text('1 Month'));
+    await tester.tap(find.text('1 Month'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('30-day course'), findsOneWidget);
+
+    // Verify per-tablet prescription upload is NOT asked again.
+    expect(find.text("Using Mom's Saved Prescription"), findsNothing);
+    expect(find.text("Mom's Prescription"), findsOneWidget);
+  });
+}
