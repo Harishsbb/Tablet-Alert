@@ -45,8 +45,8 @@ Managing elderly parents' medications shouldn't require cloud accounts or clutte
 - **One Multi-Page Prescription Per Person (Images & PDF)**  
   Upload Mom's or Dad's prescription **once** on the Home screen—whether it is **1 or more photos** or an **inserted `.pdf` document**. Select multiple photos from the Gallery, snap photos with the Camera, or **Insert PDF**, swipe between pages, zoom in, rotate, replace, or add new pages anytime. Every medicine added for that parent links to their prescription automatically.
 
-- **Data Download, Backup & PDF Sharing**  
-  Export and **Download** Mom & Dad's complete data as an offline `.json` backup (including all medicines, checkups, and prescription images/PDFs) or restore it anytime on another device. Generate and **Download / Share a PDF Health Report** (medicines, Morning/Evening/Night timings, checkups, and embedded prescription pages) via WhatsApp, Email, or Drive.
+- **Data Download, PDF Reports & Automatic PDF Import**  
+  Export and **Download** Mom & Dad's complete offline `.json` backup (medicines, checkups, and prescription images/PDFs), or generate and **Download / Share a PDF Health Report** via WhatsApp, Email, or Drive. Uploading a Tablet Alert PDF report (or `.json` backup) via **+ Add Medicine / Checkup → Import PDF / Backup Data**, **Insert PDF**, or **Restore Backup (JSON / PDF)** automatically imports all tablets (with **Morning / Evening / Night** counts) and **doctor checkups**—including older Tablet Alert PDFs without embedded metadata.
 
 - **Doctor Checkup Reminders**  
   Save upcoming hospital or doctor visits and receive automatic notifications **3 days before**, **1 day before**, and **on the appointment day**.
@@ -61,10 +61,10 @@ Managing elderly parents' medications shouldn't require cloud accounts or clutte
 
 ## Everyday Guide
 
-### 1. Upload Mom or Dad's Prescription (1 or More Pages)
+### 1. Upload Mom or Dad's Prescription (Images or PDF)
 1. Open the **Home** tab and select **Mom** or **Dad**.
-2. In the **Prescription** card, tap **Gallery** (you can pick multiple pages at once) or **Camera**.
-3. Need to add Page 2 later? Tap **Add Page**. Tap any page thumbnail to **Swipe**, **Zoom**, **Rotate**, **Replace**, or **Delete**.
+2. In the **Prescription** card, tap **Gallery** (pick 1 or more photos at once), **Camera**, or **Insert PDF**.
+3. Need to add Page 2 later? Tap **Add Page / PDF**. Tap any page thumbnail to **Swipe**, **Zoom**, **Rotate**, **Share**, **Replace**, or **Delete**.
 
 ### 2. Add a Monthly Tablet
 1. Tap **Add Medicine / Checkup** → **Add Medicine**.
@@ -77,6 +77,10 @@ Managing elderly parents' medications shouldn't require cloud accounts or clutte
 2. Enter the checkup title, doctor/hospital name, date, and time.
 3. Tap **Save Checkup** to schedule 3-day, 1-day, and appointment-day alerts.
 
+### 4. Share, Download & Import Backup Data (.pdf / .json)
+1. Tap **PDF / Backup Data** on the Home screen (or in **Profile**) to **Download** or **Share** a PDF Health Report or full offline `.json` backup.
+2. To restore or copy data onto another device, tap **Add Medicine / Checkup → Import PDF / Backup Data** (or **Restore Backup (JSON / PDF)**, or **Insert PDF** on the Prescription card) and pick your Tablet Alert `.pdf` or `.json` file—your medicines, Morning/Evening/Night tablet counts, and checkups appear automatically.
+
 ---
 
 ## Tech Stack
@@ -86,7 +90,8 @@ Managing elderly parents' medications shouldn't require cloud accounts or clutte
 | **Framework** | Flutter & Dart |
 | **Local Database** | Hive (`hive`, `hive_flutter`) |
 | **Notifications** | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
-| **Images & Files** | `image_picker`, `path_provider` |
+| **Images & Files** | `image_picker`, `file_picker`, `path_provider` |
+| **PDF & Data Sharing** | `pdf`, `printing`, `share_plus`, `archive` |
 | **Formatting & IDs** | `intl`, `uuid` |
 
 ---
@@ -101,19 +106,21 @@ lib/
     medicine_history.dart         # History model + Hive adapter
     checkup.dart                  # Doctor appointment model + Hive adapter
   screens/
-    home_screen.dart              # Dashboard, Medications, Checkups, Reminders & Profile tabs
+    home_screen.dart              # Dashboard, Medications, Checkups, Reminders, Profile & Import sheet
     add_medicine_screen.dart      # Add/edit medicine with Morning/Evening/Night & duration chips
     add_checkup_screen.dart       # Add/edit doctor checkup screen
     medicine_details_screen.dart  # Detailed tablet view & refill countdown banner
-    prescription_view_screen.dart # Multi-page swipeable prescription viewer (Zoom/Rotate/Edit)
+    prescription_view_screen.dart # Multi-page swipeable image & PDF prescription viewer
   services/
     database_service.dart         # Offline Hive CRUD & shared per-parent prescriptions
+    data_transfer_service.dart    # JSON backup/restore, PDF health reports & legacy PDF table import
     notification_service.dart     # Deterministic 6-day end-date, dose & checkup scheduler
-    image_service.dart            # Camera/gallery picker & persistent local image storage
+    image_service.dart            # Camera/gallery/PDF picker & cross-platform local/Web storage
   widgets/
     dashboard_card.dart           # Summary metric card
     medicine_card.dart            # Clean responsive medicine row card
     checkup_card.dart             # Appointment card
+    rx_image.dart                 # Cross-platform prescription image widget (Android & Web)
   utils/
     constants.dart                # Purple & white Material 3 theme and constants
     date_utils.dart               # Schedule matching & countdown formatting helpers
