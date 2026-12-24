@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../design_system/components/app_surface_card.dart';
 import '../models/checkup.dart';
-import '../utils/constants.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/date_utils.dart';
 
-/// Elderly-friendly card displaying a doctor checkup appointment and its
-/// scheduled reminder details.
+/// Redesigned doctor checkup card composing Forui buttons and badges with
+/// Clinical Minimalism spacing and clear reminder status.
 class CheckupCard extends StatelessWidget {
   const CheckupCard({
     super.key,
@@ -25,29 +29,15 @@ class CheckupCard extends StatelessWidget {
     final daysUntil = AppDateUtils.dateOnly(checkup.appointmentDateTime)
         .difference(AppDateUtils.dateOnly(referenceDate))
         .inDays;
+    final bool isPast = daysUntil < 0;
     final bool isUrgent = daysUntil >= 0 && daysUntil <= 3;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: AppConstants.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isUrgent
-              ? AppConstants.urgentOrange.withValues(alpha: 0.5)
-              : AppConstants.lavenderBorder,
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppConstants.primaryPurple.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: AppSurfaceCard(
+        borderColor: isUrgent
+            ? AppColors.warning.withValues(alpha: 0.45)
+            : AppColors.border,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -55,67 +45,36 @@ class CheckupCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
-                    color: AppConstants.checkupBlueTint,
-                    borderRadius: BorderRadius.circular(14),
+                    color: isPast ? AppColors.surfaceMuted : AppColors.infoBg,
+                    borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
-                    Icons.medical_information_rounded,
-                    size: 28,
-                    color: AppConstants.primaryPurple,
+                  child: Icon(
+                    FLucideIcons.stethoscope,
+                    size: 22,
+                    color: isPast ? AppColors.textSecondary : AppColors.info,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
-                        spacing: 8,
+                        spacing: 6,
                         runSpacing: 6,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppConstants.primaryPurple,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              checkup.parentName,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppConstants.white,
-                              ),
-                            ),
+                          FBadge(
+                            child: Text(checkup.parentName),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isUrgent
-                                  ? AppConstants.urgentBg
-                                  : AppConstants.lightPurple,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                          FBadge(
+                            variant: isUrgent ? .destructive : .secondary,
                             child: Text(
                               AppDateUtils.checkupCountdownLabel(
                                 checkup.appointmentDateTime,
                                 fromDate: referenceDate,
-                              ),
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: isUrgent
-                                    ? AppConstants.urgentOrange
-                                    : AppConstants.primaryPurple,
                               ),
                             ),
                           ),
@@ -124,33 +83,26 @@ class CheckupCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         checkup.checkupTitle,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          color: AppConstants.textDark,
-                        ),
+                        style: AppTypography.subtitle.copyWith(fontSize: 16.5),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         checkup.doctorOrHospital,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppConstants.textMuted,
-                        ),
+                        style: AppTypography.bodyMuted,
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: AppConstants.softLavender,
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,20 +110,19 @@ class CheckupCard extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.calendar_month_rounded,
-                        size: 18,
-                        color: AppConstants.primaryPurple,
+                        FLucideIcons.calendarClock,
+                        size: 16,
+                        color: AppColors.forestGreen,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
                           AppDateUtils.formatDateTime(
                             checkup.appointmentDateTime,
                           ),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppConstants.textDark,
+                          style: AppTypography.bodyMedium.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -179,51 +130,40 @@ class CheckupCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Reminders: 3 days before, 1 day before & on appointment day',
+                    'Reminders: 3 days before, 1 day before & appointment day',
                     style: TextStyle(
-                      fontSize: 13.5,
-                      color: AppConstants.textMuted,
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
             if (checkup.notes != null && checkup.notes!.trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'Notes: ${checkup.notes!}',
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  color: AppConstants.textMuted,
-                ),
+                style: AppTypography.bodyMuted,
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                OutlinedButton.icon(
-                  onPressed: onEdit,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(100, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  icon: const Icon(Icons.edit_outlined, size: 19),
-                  label: const Text('Edit'),
+                FButton(
+                  variant: .outline,
+                  size: .sm,
+                  onPress: onEdit,
+                  prefix: const Icon(FLucideIcons.pencil, size: 14),
+                  child: const Text('Edit'),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: onDelete,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(100, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    foregroundColor: AppConstants.urgentRed,
-                    side: BorderSide(
-                      color: AppConstants.urgentRed.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  icon: const Icon(Icons.delete_outline, size: 19),
-                  label: const Text('Delete'),
+                const SizedBox(width: AppSpacing.xs),
+                FButton(
+                  variant: .destructive,
+                  size: .sm,
+                  onPress: onDelete,
+                  prefix: const Icon(FLucideIcons.trash2, size: 14),
+                  child: const Text('Delete'),
                 ),
               ],
             ),

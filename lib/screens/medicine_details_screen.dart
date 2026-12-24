@@ -1,18 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../design_system/components/app_surface_card.dart';
+import '../design_system/components/medication_time_indicator.dart';
 import '../models/medicine.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
 import '../services/notification_service.dart';
-import '../utils/constants.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/date_utils.dart';
 import '../widgets/rx_image.dart';
 import 'add_medicine_screen.dart';
 import 'prescription_view_screen.dart';
 
-/// Medicine Details screen showing parent, status badge, dosage, all selected
-/// time slots (Morning, Afternoon/Evening, Night), start/end dates, shared
-/// parent prescription thumbnail, and end-date alert banner.
+/// Redesigned Medicine Details screen featuring dosage, daily schedule slots,
+/// supply progress bar, refill countdown banner, linked prescription preview,
+/// and accessible Edit/Delete actions.
 class MedicineDetailsScreen extends StatefulWidget {
   const MedicineDetailsScreen({
     super.key,
@@ -33,6 +38,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
 
     if (medicine == null) {
       return Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(title: const Text('Medicine Details')),
         body: const Center(
           child: Text('This medicine has been removed.'),
@@ -46,6 +52,16 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
       medicine.endDate,
       fromDate: today,
     );
+    final totalDays =
+        (AppDateUtils.dateOnly(medicine.endDate)
+                    .difference(AppDateUtils.dateOnly(medicine.startDate))
+                    .inDays +
+                1)
+            .clamp(1, 3650);
+    final elapsedDays =
+        today.difference(AppDateUtils.dateOnly(medicine.startDate)).inDays + 1;
+    final progress = (elapsedDays / totalDays).clamp(0.0, 1.0);
+
     final isEndingUrgent = daysLeft >= 0 && daysLeft <= 5;
     final hasEnded = daysLeft < 0;
 
@@ -55,21 +71,19 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
         .toList();
     final hasPrescription = effectiveRxPaths.isNotEmpty;
 
-    final formattedSlots = slots
-        .map((s) {
-          final label = s == AppConstants.slotAfternoon ? 'Evening' : s;
-          return '$label (${AppDateUtils.formatMinutes(medicine.minutesForSlot(s))})';
-        })
-        .join(', ');
-
     return Scaffold(
-      backgroundColor: AppConstants.softLavender,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(FLucideIcons.arrowLeft, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: const Text('Medicine Details'),
         actions: [
           IconButton(
             tooltip: 'Edit medicine',
-            icon: const Icon(Icons.edit_outlined, size: 26),
+            icon: const Icon(FLucideIcons.pencil, size: 19),
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -84,136 +98,147 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
           ),
           IconButton(
             tooltip: 'Delete medicine',
-            icon: const Icon(Icons.delete_outline, size: 26),
+            icon: const Icon(FLucideIcons.trash2, size: 19),
             onPressed: () => _confirmDelete(medicine),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxFormWidth,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppConstants.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: AppConstants.lavenderBorder,
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppConstants.primaryPurple.withValues(
-                            alpha: 0.08,
-                          ),
-                          blurRadius: 14,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
+                  AppSurfaceCard(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              width: 50,
-                              height: 50,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
-                                color: AppConstants.lightPurple,
-                                borderRadius: BorderRadius.circular(14),
+                                color: AppColors.limeTint,
+                                borderRadius: BorderRadius.circular(13),
                               ),
                               child: const Icon(
-                                Icons.medication_rounded,
-                                size: 28,
-                                color: AppConstants.primaryPurple,
+                                FLucideIcons.pill,
+                                size: 22,
+                                color: AppColors.forestGreen,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: Text(
-                                '${medicine.medicineName} (${medicine.parentName})',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppConstants.textDark,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    medicine.medicineName,
+                                    style: AppTypography.headline,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${medicine.parentName} · ${medicine.dosage}',
+                                    style: AppTypography.bodyMuted,
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: hasEnded
-                                    ? Colors.grey.shade200
-                                    : AppConstants.successGreenBg,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
+                            FBadge(
+                              variant: hasEnded
+                                  ? .secondary
+                                  : (isEndingUrgent ? .destructive : .primary),
                               child: Text(
-                                hasEnded ? 'Ended' : 'Active',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: hasEnded
-                                      ? AppConstants.textMuted
-                                      : AppConstants.successGreen,
-                                ),
+                                hasEnded
+                                    ? 'Ended'
+                                    : (isEndingUrgent
+                                          ? 'Refill Soon'
+                                          : 'Active'),
                               ),
                             ),
                           ],
                         ),
-                        const Divider(height: 26),
+                        const SizedBox(height: AppSpacing.md),
+                        const FDivider(),
+                        const SizedBox(height: AppSpacing.md),
+
+                        const Text(
+                          'Daily Schedule',
+                          style: AppTypography.label,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: slots
+                              .map(
+                                (slot) => MedicationTimeIndicator(
+                                  slot: slot,
+                                  minutesSinceMidnight:
+                                      medicine.minutesForSlot(slot),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final infoColumn = Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _DetailRow(
-                                  icon: Icons.medical_information_outlined,
-                                  label: 'Dosage',
-                                  value: medicine.dosage,
+                                  icon: FLucideIcons.repeat,
+                                  label: 'Frequency',
+                                  value: AppDateUtils.formatRepeatSchedule(
+                                    medicine,
+                                  ),
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: AppSpacing.sm),
                                 _DetailRow(
-                                  icon: Icons.access_time_filled,
-                                  label:
-                                      'Selected Times (${AppDateUtils.formatRepeatSchedule(medicine)})',
-                                  value: formattedSlots,
-                                ),
-                                const SizedBox(height: 14),
-                                _DetailRow(
-                                  icon: Icons.calendar_today_rounded,
+                                  icon: FLucideIcons.calendar,
                                   label: 'Start Date',
                                   value: AppDateUtils.formatShortDate(
                                     medicine.startDate,
                                   ),
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: AppSpacing.sm),
                                 _DetailRow(
-                                  icon: Icons.event_available_rounded,
+                                  icon: FLucideIcons.calendarClock,
                                   label: 'End Date',
                                   value: AppDateUtils.formatShortDate(
                                     medicine.endDate,
                                   ),
                                 ),
+                                if (medicine.notes != null &&
+                                    medicine.notes!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  _DetailRow(
+                                    icon: FLucideIcons.notepadText,
+                                    label: 'Notes',
+                                    value: medicine.notes!,
+                                  ),
+                                ],
                               ],
                             );
 
                             final rxPreview = hasPrescription
-                                ? GestureDetector(
+                                ? InkWell(
                                     onTap: () => _openFullPrescription(
                                       effectiveRxPaths,
                                       medicine.parentName,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusMd,
                                     ),
                                     child: Stack(
                                       alignment: Alignment.bottomRight,
@@ -222,15 +247,19 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                           effectiveRxPaths.first,
                                         ))
                                           Container(
-                                            width: 210,
-                                            height: 180,
-                                            padding: const EdgeInsets.all(16),
+                                            width: 180,
+                                            height: 150,
+                                            padding: const EdgeInsets.all(
+                                              AppSpacing.md,
+                                            ),
                                             decoration: BoxDecoration(
-                                              color: AppConstants.urgentRedBg,
+                                              color: AppColors.errorBg,
                                               borderRadius:
-                                                  BorderRadius.circular(16),
+                                                  BorderRadius.circular(
+                                                    AppSpacing.radiusMd,
+                                                  ),
                                               border: Border.all(
-                                                color: AppConstants.urgentRed
+                                                color: AppColors.error
                                                     .withValues(alpha: 0.35),
                                               ),
                                             ),
@@ -239,18 +268,18 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                                   MainAxisAlignment.center,
                                               children: [
                                                 Icon(
-                                                  Icons.picture_as_pdf_rounded,
-                                                  size: 56,
-                                                  color: AppConstants.urgentRed,
+                                                  FLucideIcons.fileText,
+                                                  size: 40,
+                                                  color: AppColors.error,
                                                 ),
-                                                SizedBox(height: 10),
+                                                SizedBox(height: 8),
                                                 Text(
                                                   'PDF Prescription\nTap to View',
                                                   textAlign: TextAlign.center,
                                                   style: TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppConstants.textDark,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.error,
                                                   ),
                                                 ),
                                               ],
@@ -259,70 +288,47 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                         else
                                           ClipRRect(
                                             borderRadius: BorderRadius.circular(
-                                              16,
+                                              AppSpacing.radiusMd,
                                             ),
                                             child: RxImage(
                                               path: effectiveRxPaths.first,
-                                              width: 210,
-                                              height: 220,
+                                              width: 180,
+                                              height: 190,
                                               fit: BoxFit.cover,
                                             ),
                                           ),
-                                        if (effectiveRxPaths.length > 1)
-                                          Positioned(
-                                            left: 10,
-                                            top: 10,
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 5,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color:
-                                                    AppConstants.primaryPurple,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                '${effectiveRxPaths.length} pages',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
                                         Container(
-                                          margin: const EdgeInsets.all(10),
-                                          padding: const EdgeInsets.all(8),
+                                          margin: const EdgeInsets.all(8),
+                                          padding: const EdgeInsets.all(6),
                                           decoration: BoxDecoration(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.7,
-                                            ),
+                                            color: AppColors.deepGreen
+                                                .withValues(alpha: 0.84),
                                             borderRadius: BorderRadius.circular(
-                                              10,
+                                              8,
                                             ),
                                           ),
                                           child: const Icon(
-                                            Icons.open_in_full_rounded,
-                                            color: Colors.white,
-                                            size: 20,
+                                            FLucideIcons.zoomIn,
+                                            color: AppColors.textOnDark,
+                                            size: 16,
                                           ),
                                         ),
                                       ],
                                     ),
                                   )
                                 : Container(
-                                    width: 200,
-                                    height: 150,
-                                    padding: const EdgeInsets.all(14),
+                                    width: 180,
+                                    height: 130,
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.sm,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: AppConstants.softLavender,
-                                      borderRadius: BorderRadius.circular(16),
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(
+                                        AppSpacing.radiusMd,
+                                      ),
                                       border: Border.all(
-                                        color: AppConstants.lavenderBorder,
+                                        color: AppColors.border,
                                       ),
                                     ),
                                     child: Column(
@@ -330,18 +336,16 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                           MainAxisAlignment.center,
                                       children: [
                                         const Icon(
-                                          Icons.description_outlined,
-                                          size: 36,
-                                          color: AppConstants.primaryPurple,
+                                          FLucideIcons.fileText,
+                                          size: 26,
+                                          color: AppColors.textSecondary,
                                         ),
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: 6),
                                         Text(
-                                          'No prescription uploaded for ${medicine.parentName} yet',
+                                          'No prescription\nfor ${medicine.parentName}',
                                           textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: AppConstants.textMuted,
-                                          ),
+                                          style: AppTypography.bodyMuted
+                                              .copyWith(fontSize: 12),
                                         ),
                                       ],
                                     ),
@@ -352,7 +356,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(child: infoColumn),
-                                  const SizedBox(width: 20),
+                                  const SizedBox(width: AppSpacing.lg),
                                   rxPreview,
                                 ],
                               );
@@ -361,94 +365,87 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 infoColumn,
-                                const SizedBox(height: 18),
+                                const SizedBox(height: AppSpacing.md),
                                 Center(child: rxPreview),
                               ],
                             );
                           },
                         ),
-                        if (medicine.notes != null &&
-                            medicine.notes!.trim().isNotEmpty) ...[
-                          const Divider(height: 26),
-                          _DetailRow(
-                            icon: Icons.notes_rounded,
-                            label: 'Notes',
-                            value: medicine.notes!,
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.sm),
 
-                  // Bottom End-Date Alert Banner
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: hasEnded
-                          ? Colors.grey.shade200
-                          : isEndingUrgent
-                          ? AppConstants.urgentRedBg
-                          : AppConstants.lightPurple,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: hasEnded
-                            ? Colors.grey.shade400
-                            : isEndingUrgent
-                            ? AppConstants.urgentRed.withValues(alpha: 0.4)
-                            : AppConstants.lavenderBorder,
-                      ),
-                    ),
-                    child: Row(
+                  // Supply Progress & Refill Countdown Card
+                  AppSurfaceCard(
+                    backgroundColor: hasEnded
+                        ? AppColors.surfaceMuted
+                        : (isEndingUrgent
+                              ? AppColors.errorBg
+                              : AppColors.surface),
+                    borderColor: hasEnded
+                        ? AppColors.border
+                        : (isEndingUrgent
+                              ? AppColors.error.withValues(alpha: 0.35)
+                              : AppColors.border),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: AppConstants.white,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            Icons.event_note_rounded,
-                            size: 26,
-                            color: hasEnded
-                                ? AppConstants.textMuted
-                                : isEndingUrgent
-                                ? AppConstants.urgentRed
-                                : AppConstants.primaryPurple,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
+                        Row(
+                          children: [
+                            Icon(
+                              hasEnded
+                                  ? FLucideIcons.clock
+                                  : (isEndingUrgent
+                                        ? FLucideIcons.triangleAlert
+                                        : FLucideIcons.calendarCheck),
+                              size: 20,
+                              color: hasEnded
+                                  ? AppColors.textSecondary
+                                  : (isEndingUrgent
+                                        ? AppColors.error
+                                        : AppColors.success),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
                                 AppDateUtils.remainingDaysLabel(
                                   medicine.endDate,
                                   fromDate: today,
                                 ),
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                                style: AppTypography.subtitle.copyWith(
                                   color: hasEnded
-                                      ? AppConstants.textDark
-                                      : isEndingUrgent
-                                      ? AppConstants.urgentRed
-                                      : AppConstants.deepPurple,
+                                      ? AppColors.textPrimary
+                                      : (isEndingUrgent
+                                            ? AppColors.error
+                                            : AppColors.forestGreen),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Medicine ends on ${AppDateUtils.formatShortDate(medicine.endDate)}.',
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppConstants.textDark,
-                                ),
-                              ),
-                            ],
+                            ),
+                            Text(
+                              '$totalDays-day course',
+                              style: AppTypography.label,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 8,
+                            backgroundColor: AppColors.border,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              isEndingUrgent
+                                  ? AppColors.error
+                                  : AppColors.electricLime,
+                            ),
                           ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Medicine ends on ${AppDateUtils.formatShortDate(medicine.endDate)}.',
+                          style: AppTypography.bodyMuted,
                         ),
                       ],
                     ),
@@ -477,25 +474,21 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Delete Medicine?',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-        ),
+        title: const Text('Delete Medicine?', style: AppTypography.headline),
         content: Text(
           'Remove "${medicine.medicineName}" for ${medicine.parentName}? Scheduled reminders will also be cancelled.',
-          style: const TextStyle(fontSize: 17),
+          style: AppTypography.body,
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(fontSize: 17)),
+          FButton(
+            variant: .outline,
+            onPress: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppConstants.urgentRed,
-            ),
-            child: const Text('Delete', style: TextStyle(fontSize: 17)),
+          FButton(
+            variant: .destructive,
+            onPress: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -529,29 +522,15 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 22, color: AppConstants.primaryPurple),
-        const SizedBox(width: 12),
+        Icon(icon, size: 17, color: AppColors.forestGreen),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppConstants.textMuted,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppConstants.textDark,
-                ),
-              ),
+              Text(label, style: AppTypography.label),
+              const SizedBox(height: 1),
+              Text(value, style: AppTypography.bodyMedium),
             ],
           ),
         ),

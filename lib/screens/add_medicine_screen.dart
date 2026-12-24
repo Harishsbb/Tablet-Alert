@@ -1,18 +1,25 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../design_system/components/app_surface_card.dart';
+import '../design_system/components/medication_time_indicator.dart';
+import '../design_system/components/parent_profile_switcher.dart';
 import '../models/medicine.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
 import '../services/notification_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/date_utils.dart';
 import '../widgets/rx_image.dart';
 import 'prescription_view_screen.dart';
 
-/// Elderly-friendly form screen to add or edit a parent's medicine schedule,
-/// supporting multi-slot time selection (Morning, Afternoon, Night) and
-/// automatically linking the parent's shared prescription from the Home page.
+/// Accessible form screen to add or edit a parent's medicine schedule,
+/// supporting multi-slot selection (Morning, Afternoon/Evening, Night),
+/// customizable clock times, supply duration presets, and automatic refill alerts.
 class AddMedicineScreen extends StatefulWidget {
   const AddMedicineScreen({
     super.key,
@@ -85,46 +92,52 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.softLavender,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(FLucideIcons.arrowLeft, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(_isEditing ? 'Edit Medicine' : 'Add Medicine'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 780),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppConstants.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: AppConstants.lavenderBorder,
-                    width: 1.5,
-                  ),
-                ),
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxFormWidth,
+              ),
+              child: AppSurfaceCard(
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildParentSegmentedPill(),
-                      const SizedBox(height: 20),
+                      const _FieldLabel('Parent Profile *'),
+                      const SizedBox(height: AppSpacing.xs),
+                      ParentProfileSwitcher(
+                        selectedParent: _selectedParent,
+                        onChanged: (parent) =>
+                            setState(() => _selectedParent = parent),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
 
                       const _FieldLabel('Medicine Name *'),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.xs),
                       TextFormField(
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.bodyMedium,
                         decoration: const InputDecoration(
                           hintText: 'e.g., BP Tablet, DILNIP 20MG',
-                          prefixIcon: Icon(Icons.medication_rounded, size: 25),
+                          prefixIcon: Icon(
+                            FLucideIcons.pill,
+                            size: 19,
+                            color: AppColors.forestGreen,
+                          ),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -133,9 +146,8 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Dosage & Repeat side-by-side on wide screens, stacked on narrow phones
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final wide = constraints.maxWidth >= 520;
@@ -143,13 +155,10 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const _FieldLabel('Dosage *'),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpacing.xs),
                               TextFormField(
                                 controller: _dosageController,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: AppTypography.bodyMedium,
                                 decoration: const InputDecoration(
                                   hintText: 'e.g., 1 Tablet',
                                 ),
@@ -166,16 +175,16 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const _FieldLabel('Repeat *'),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpacing.xs),
                               DropdownButtonFormField<String>(
                                 initialValue: _repeatFrequency,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppConstants.textDark,
-                                ),
+                                style: AppTypography.bodyMedium,
                                 decoration: const InputDecoration(
-                                  prefixIcon: Icon(Icons.repeat_rounded),
+                                  prefixIcon: Icon(
+                                    FLucideIcons.repeat,
+                                    size: 18,
+                                    color: AppColors.forestGreen,
+                                  ),
                                 ),
                                 items: AppConstants.repeatFrequencies
                                     .map(
@@ -212,7 +221,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(child: dosageField),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: AppSpacing.sm),
                                 Expanded(child: repeatField),
                               ],
                             );
@@ -220,7 +229,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                           return Column(
                             children: [
                               dosageField,
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.md),
                               repeatField,
                             ],
                           );
@@ -228,32 +237,32 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                       ),
 
                       if (_repeatFrequency != AppConstants.freqDaily) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.md),
                         _buildWeekdaySelector(),
                       ],
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
 
-                      // Multiple Time Slot Selection (Morning, Afternoon, Night)
+                      const FDivider(),
+                      const SizedBox(height: AppSpacing.lg),
+
                       _buildTimeSlotsSelector(),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
 
-                      // Quick Supply / Purchase Duration Chips
                       _buildSupplyDurationChips(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.sm),
 
-                      // Start Date & End Date
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final wide = constraints.maxWidth >= 520;
                           final startCard = _PickerCard(
                             label: 'Start Date *',
-                            icon: Icons.calendar_month_rounded,
+                            icon: FLucideIcons.calendar,
                             value: AppDateUtils.formatShortDate(_startDate),
                             onTap: _pickStartDate,
                           );
                           final endCard = _PickerCard(
                             label: 'End Date *',
-                            icon: Icons.event_busy_rounded,
+                            icon: FLucideIcons.calendarClock,
                             value: AppDateUtils.formatShortDate(_endDate),
                             onTap: _pickEndDate,
                           );
@@ -262,7 +271,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                             return Row(
                               children: [
                                 Expanded(child: startCard),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppSpacing.sm),
                                 Expanded(child: endCard),
                               ],
                             );
@@ -270,57 +279,52 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                           return Column(
                             children: [
                               startCard,
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppSpacing.sm),
                               endCard,
                             ],
                           );
                         },
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.sm),
                       _buildEndDateAlertPreview(),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
 
-                      // Shared Parent Prescription Card (no repeated upload per tablet!)
                       _buildSharedPrescriptionInfo(),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
 
                       const _FieldLabel('Notes (Optional)'),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.xs),
                       TextFormField(
                         controller: _notesController,
                         maxLines: 2,
-                        style: const TextStyle(fontSize: 16),
+                        style: AppTypography.body,
                         decoration: const InputDecoration(
-                          hintText: 'e.g., After Breakfast with warm water',
+                          hintText: 'e.g., After breakfast with warm water',
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
 
                       SizedBox(
                         width: double.infinity,
-                        height: 58,
+                        height: AppSpacing.buttonHeightLg,
                         child: ElevatedButton.icon(
                           onPressed: _isSaving ? null : _saveMedicine,
                           icon: _isSaving
                               ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
+                                  width: 20,
+                                  height: 20,
                                   child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
+                                    color: AppColors.textOnLime,
+                                    strokeWidth: 2.2,
                                   ),
                                 )
-                              : const Icon(Icons.check_rounded, size: 26),
+                              : const Icon(FLucideIcons.check, size: 20),
                           label: Text(
                             _isSaving
                                 ? 'Saving...'
                                 : (_isEditing
                                       ? 'Update Medicine'
                                       : 'Save Medicine'),
-                            style: const TextStyle(
-                              fontSize: 18.5,
-                              fontWeight: FontWeight.w800,
-                            ),
                           ),
                         ),
                       ),
@@ -335,69 +339,12 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     );
   }
 
-  Widget _buildParentSegmentedPill() {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: AppConstants.softLavender,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: AppConstants.lavenderBorder),
-      ),
-      child: Row(
-        children: AppConstants.parents.map((parent) {
-          final selected = _selectedParent == parent;
-          final avatarAsset = parent == AppConstants.parentMom
-              ? AppConstants.momAvatarAsset
-              : AppConstants.dadAvatarAsset;
-
-          return Expanded(
-            child: InkWell(
-              onTap: () => setState(() => _selectedParent = parent),
-              borderRadius: BorderRadius.circular(28),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppConstants.primaryPurple
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppConstants.lightPurple,
-                      backgroundImage: AssetImage(avatarAsset),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      parent,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: selected
-                            ? AppConstants.white
-                            : AppConstants.textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
   Widget _buildTimeSlotsSelector() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _FieldLabel('Medication Times (Select one or more) *'),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.xs),
         Column(
           children: AppConstants.timeSlots.map((slot) {
             final selected = _selectedSlots.contains(slot);
@@ -406,24 +353,25 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                 AppConstants.defaultSlotMinutes[slot] ??
                 480;
             final timeStr = AppDateUtils.formatMinutes(mins);
+            final displayName = slot == AppConstants.slotAfternoon
+                ? 'Afternoon / Evening'
+                : slot;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
               decoration: BoxDecoration(
-                color: selected
-                    ? AppConstants.lightPurple
-                    : AppConstants.softLavender,
-                borderRadius: BorderRadius.circular(16),
+                color: selected ? AppColors.limeTint : AppColors.background,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 border: Border.all(
                   color: selected
-                      ? AppConstants.primaryPurple
-                      : AppConstants.lavenderBorder,
-                  width: selected ? 1.8 : 1.3,
+                      ? AppColors.forestGreen
+                      : AppColors.border,
+                  width: selected ? 1.5 : 1.1,
                 ),
               ),
               child: InkWell(
                 onTap: () => _toggleSlot(slot),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -431,50 +379,41 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        selected
-                            ? Icons.check_box_rounded
-                            : Icons.check_box_outline_blank_rounded,
-                        color: selected
-                            ? AppConstants.primaryPurple
-                            : AppConstants.textMuted,
-                        size: 26,
+                      FCheckbox(
+                        value: selected,
+                        onChange: (_) => _toggleSlot(slot),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       Icon(
-                        _slotIcon(slot),
-                        color: AppConstants.primaryPurple,
-                        size: 22,
+                        MedicationTimeIndicator.iconForSlot(slot),
+                        size: 18,
+                        color: AppColors.forestGreen,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
-                          slot == AppConstants.slotAfternoon
-                              ? 'Afternoon / Evening'
-                              : slot,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AppConstants.textDark,
-                          ),
+                          displayName,
+                          style: AppTypography.subtitle.copyWith(fontSize: 15),
                         ),
                       ),
                       if (selected)
                         InkWell(
                           onTap: () => _pickSlotTime(slot),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusSm,
+                          ),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 10,
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: AppConstants.white,
-                              borderRadius: BorderRadius.circular(12),
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusSm,
+                              ),
                               border: Border.all(
-                                color: AppConstants.primaryPurple.withValues(
-                                  alpha: 0.4,
-                                ),
+                                color: AppColors.borderStrong,
                               ),
                             ),
                             child: Row(
@@ -483,16 +422,16 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                                 Text(
                                   timeStr,
                                   style: const TextStyle(
-                                    fontSize: 14.5,
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppConstants.primaryPurple,
+                                    color: AppColors.forestGreen,
                                   ),
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 5),
                                 const Icon(
-                                  Icons.edit_outlined,
-                                  size: 15,
-                                  color: AppConstants.primaryPurple,
+                                  FLucideIcons.pencil,
+                                  size: 13,
+                                  color: AppColors.forestGreen,
                                 ),
                               ],
                             ),
@@ -501,11 +440,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                       else
                         Text(
                           timeStr,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppConstants.textMuted,
-                          ),
+                          style: AppTypography.bodyMuted,
                         ),
                     ],
                   ),
@@ -530,11 +465,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppConstants.softLavender,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppConstants.lavenderBorder),
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -543,25 +478,25 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
               children: [
                 if (ImageService.isPdfPath(parentRxPaths.first))
                   Container(
-                    width: 56,
-                    height: 56,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      color: AppConstants.urgentRedBg,
-                      borderRadius: BorderRadius.circular(12),
+                      color: AppColors.errorBg,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
-                      Icons.picture_as_pdf_rounded,
-                      color: AppConstants.urgentRed,
-                      size: 30,
+                      FLucideIcons.fileText,
+                      color: AppColors.error,
+                      size: 22,
                     ),
                   )
                 else
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     child: RxImage(
                       path: parentRxPaths.first,
-                      width: 56,
-                      height: 56,
+                      width: 48,
+                      height: 48,
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -571,19 +506,19 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                     bottom: 2,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
+                        horizontal: 4,
+                        vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: AppConstants.primaryPurple,
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.forestGreen,
+                        borderRadius: BorderRadius.circular(5),
                       ),
                       child: Text(
                         '${parentRxPaths.length}P',
                         style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textOnDark,
                         ),
                       ),
                     ),
@@ -592,19 +527,20 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
             )
           else
             Container(
-              width: 52,
-              height: 52,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: AppConstants.lightPurple,
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
               ),
               child: const Icon(
-                Icons.description_outlined,
-                color: AppConstants.primaryPurple,
-                size: 28,
+                FLucideIcons.fileText,
+                color: AppColors.forestGreen,
+                size: 20,
               ),
             ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,29 +549,24 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   hasRx
                       ? "Using $_selectedParent's Saved Prescription (${parentRxPaths.length} ${parentRxPaths.length == 1 ? 'page' : 'pages'})"
                       : "$_selectedParent's Prescription",
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppConstants.textDark,
-                  ),
+                  style: AppTypography.subtitle.copyWith(fontSize: 14.5),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   hasRx
-                      ? 'Automatically linked to all of $_selectedParent\'s tablets. Add or update pages from the Home page.'
-                      : 'Upload 1 or more pages once on the Home page — no need to upload separately for each tablet.',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: AppConstants.textMuted,
-                  ),
+                      ? 'Automatically linked to all of $_selectedParent\'s tablets.'
+                      : 'Upload once from the Home page — shared across all tablets.',
+                  style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
                 ),
               ],
             ),
           ),
           if (hasRx) ...[
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: () {
+            const SizedBox(width: AppSpacing.xs),
+            FButton(
+              variant: .outline,
+              size: .sm,
+              onPress: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => PrescriptionViewScreen(
@@ -666,11 +597,11 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppConstants.softLavender,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppConstants.lavenderBorder),
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,40 +610,24 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
             _repeatFrequency == AppConstants.freqWeekly
                 ? 'Choose Day of the Week'
                 : 'Choose Custom Days',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppConstants.textDark,
-            ),
+            style: AppTypography.label.copyWith(color: AppColors.textPrimary),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.xs),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: weekdays.map((day) {
               final selected = _selectedDays.contains(day);
-              return FilterChip(
-                label: Text(
-                  AppDateUtils.weekdayShort(day),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? AppConstants.white : AppConstants.textDark,
-                  ),
-                ),
+              return _SelectableChip(
+                label: AppDateUtils.weekdayShort(day),
                 selected: selected,
-                selectedColor: AppConstants.primaryPurple,
-                backgroundColor: AppConstants.white,
-                checkmarkColor: AppConstants.white,
-                onSelected: (value) {
+                onTap: () {
                   setState(() {
                     if (_repeatFrequency == AppConstants.freqWeekly) {
                       _selectedDays = [day];
                     } else {
-                      if (value) {
-                        if (!_selectedDays.contains(day)) {
-                          _selectedDays.add(day);
-                        }
+                      if (!selected) {
+                        _selectedDays.add(day);
                       } else if (_selectedDays.length > 1) {
                         _selectedDays.remove(day);
                       }
@@ -728,7 +643,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   }
 
   Widget _buildSupplyDurationChips() {
-    final presets = <({String label, int days})>[
+    const presets = <({String label, int days})>[
       (label: '1 Week', days: 7),
       (label: '15 Days', days: 15),
       (label: '1 Month', days: 30),
@@ -742,26 +657,16 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _FieldLabel('Tablet Supply / Purchase Duration'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
           children: presets.map((preset) {
             final selected = currentDays == preset.days;
-            return ChoiceChip(
-              label: Text(
-                preset.label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppConstants.white : AppConstants.textDark,
-                ),
-              ),
+            return _SelectableChip(
+              label: preset.label,
               selected: selected,
-              selectedColor: AppConstants.primaryPurple,
-              backgroundColor: AppConstants.softLavender,
-              showCheckmark: false,
-              onSelected: (_) {
+              onTap: () {
                 setState(() {
                   _endDate = _startDate.add(Duration(days: preset.days - 1));
                 });
@@ -781,30 +686,32 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     final totalDays = _endDate.difference(_startDate).inDays + 1;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppConstants.lightPurple.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppConstants.lavenderBorder),
+        color: AppColors.limeTint,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(
+          color: AppColors.electricLime.withValues(alpha: 0.45),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            Icons.notifications_active_rounded,
-            color: AppConstants.primaryPurple,
-            size: 24,
+            FLucideIcons.bellRing,
+            color: AppColors.forestGreen,
+            size: 18,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(
-              '$totalDays-day course • Automatic 6-Day Countdown Alerts from '
+              '$totalDays-day course · Automatic 6-day refill countdown alerts from '
               '${AppDateUtils.formatShortDate(effectiveFirst)} to '
-              '${AppDateUtils.formatShortDate(_endDate)} ("Medicine ends today!").',
+              '${AppDateUtils.formatShortDate(_endDate)}.',
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppConstants.deepPurple,
+                color: AppColors.forestGreen,
               ),
             ),
           ),
@@ -889,7 +796,9 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       return;
     }
     if (_selectedSlots.isEmpty) {
-      _showError('Please select at least one time slot (Morning, Afternoon, or Night).');
+      _showError(
+        'Please select at least one time slot (Morning, Afternoon, or Night).',
+      );
       return;
     }
 
@@ -953,23 +862,10 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(fontSize: 16)),
-        backgroundColor: AppConstants.urgentRed,
+        content: Text(message),
+        backgroundColor: AppColors.error,
       ),
     );
-  }
-
-  static IconData _slotIcon(String slot) {
-    switch (slot) {
-      case AppConstants.slotMorning:
-        return Icons.wb_sunny_outlined;
-      case AppConstants.slotAfternoon:
-        return Icons.light_mode_outlined;
-      case AppConstants.slotNight:
-        return Icons.nights_stay_outlined;
-      default:
-        return Icons.access_time_rounded;
-    }
   }
 }
 
@@ -982,10 +878,49 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: AppConstants.textDark,
+      style: AppTypography.label.copyWith(
+        fontSize: 13.5,
+        color: AppColors.textPrimary,
+      ),
+    );
+  }
+}
+
+class _SelectableChip extends StatelessWidget {
+  const _SelectableChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.forestGreen : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          border: Border.all(
+            color: selected ? AppColors.forestGreen : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.textOnDark : AppColors.textPrimary,
+          ),
+        ),
       ),
     );
   }
@@ -1010,28 +945,29 @@ class _PickerCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _FieldLabel(label),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
-              color: AppConstants.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppConstants.lavenderBorder, width: 1.5),
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
-                Icon(icon, color: AppConstants.primaryPurple, size: 22),
+                Icon(icon, color: AppColors.forestGreen, size: 18),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     value,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppConstants.textDark,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

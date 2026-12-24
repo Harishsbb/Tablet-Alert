@@ -1,14 +1,18 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../services/image_service.dart';
-import '../utils/constants.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../widgets/rx_image.dart';
 
-/// Full-screen multi-page prescription viewer supporting both image files
-/// (JPG/PNG) and inserted PDF prescription documents across Android & Web.
+/// Dedicated multi-page prescription document viewer supporting both images
+/// (JPG/PNG) and inserted PDF files with thumbnail navigation, zoom, rotate,
+/// add page, replace, delete, and share.
 class PrescriptionViewScreen extends StatefulWidget {
   const PrescriptionViewScreen({
     super.key,
@@ -82,8 +86,8 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
     _isZoomed = false;
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -171,8 +175,13 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
     final hasPages = _paths.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppConstants.softLavender,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(FLucideIcons.arrowLeft, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(
           hasPages && _paths.length > 1
               ? '${widget.title} (${_currentIndex + 1}/${_paths.length})'
@@ -180,14 +189,21 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
         ),
         actions: [
           if (widget.onAddPage != null)
-            TextButton.icon(
-              onPressed: _handleAddPage,
-              icon: const Icon(Icons.add_a_photo_outlined, color: Colors.white),
-              label: const Text(
-                'Add',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: TextButton.icon(
+                onPressed: _handleAddPage,
+                icon: const Icon(
+                  FLucideIcons.plus,
+                  size: 16,
+                  color: AppColors.electricLime,
+                ),
+                label: const Text(
+                  'Add Page',
+                  style: TextStyle(
+                    color: AppColors.textOnDark,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -197,41 +213,80 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
         child: Column(
           children: [
             if (hasPages && _paths.length > 1)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
+                      tooltip: 'Previous page',
                       onPressed: _currentIndex > 0
                           ? () => _goToPage(_currentIndex - 1)
                           : null,
-                      icon: const Icon(Icons.chevron_left_rounded, size: 30),
+                      icon: const Icon(FLucideIcons.chevronLeft, size: 20),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppConstants.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppConstants.lavenderBorder),
-                      ),
-                      child: Text(
-                        'Item ${_currentIndex + 1} of ${_paths.length}',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppConstants.deepPurple,
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _paths.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(width: AppSpacing.xs),
+                          itemBuilder: (context, index) {
+                            final active = index == _currentIndex;
+                            final isPdf = ImageService.isPdfPath(_paths[index]);
+                            return InkWell(
+                              onTap: () => _goToPage(index),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                width: 46,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: active
+                                        ? AppColors.electricLime
+                                        : AppColors.border,
+                                    width: active ? 2.2 : 1,
+                                  ),
+                                  color: isPdf
+                                      ? AppColors.errorBg
+                                      : AppColors.surfaceMuted,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: isPdf
+                                      ? const Center(
+                                          child: Icon(
+                                            FLucideIcons.fileText,
+                                            size: 18,
+                                            color: AppColors.error,
+                                          ),
+                                        )
+                                      : RxImage(
+                                          path: _paths[index],
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Next page',
                       onPressed: _currentIndex < _paths.length - 1
                           ? () => _goToPage(_currentIndex + 1)
                           : null,
-                      icon: const Icon(Icons.chevron_right_rounded, size: 30),
+                      icon: const Icon(FLucideIcons.chevronRight, size: 20),
                     ),
                   ],
                 ),
@@ -256,14 +311,14 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 64,
-                                  color: AppConstants.textMuted,
+                                  FLucideIcons.image,
+                                  size: 48,
+                                  color: AppColors.textSecondary,
                                 ),
                                 SizedBox(height: 12),
                                 Text(
                                   'Prescription file could not be found.',
-                                  style: TextStyle(fontSize: 17),
+                                  style: AppTypography.bodyMedium,
                                 ),
                               ],
                             ),
@@ -278,24 +333,20 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
                         }
 
                         return Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           child: Container(
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1F1629),
-                              borderRadius: BorderRadius.circular(22),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppConstants.primaryPurple.withValues(
-                                    alpha: 0.16,
-                                  ),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
+                              color: AppColors.deepGreen,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusLg,
+                              ),
+                              border: Border.all(color: AppColors.borderOnDark),
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(22),
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusLg,
+                              ),
                               child: InteractiveViewer(
                                 transformationController: index == _currentIndex
                                     ? _transformController
@@ -323,21 +374,18 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.broken_image_outlined,
-                            size: 72,
-                            color: AppConstants.textMuted,
+                            FLucideIcons.fileText,
+                            size: 56,
+                            color: AppColors.textSecondary,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.md),
                           const Text(
                             'No prescription pages found.',
-                            style: TextStyle(
-                              color: AppConstants.textDark,
-                              fontSize: 18,
-                            ),
+                            style: AppTypography.subtitle,
                           ),
-                          const SizedBox(height: 20),
-                          ElevatedButton(
-                            onPressed: () => Navigator.of(context).pop(),
+                          const SizedBox(height: AppSpacing.md),
+                          FButton(
+                            onPress: () => Navigator.of(context).pop(),
                             child: const Text('Go Back'),
                           ),
                         ],
@@ -348,18 +396,12 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
+                  horizontal: AppSpacing.xs,
+                  vertical: 8,
                 ),
-                decoration: BoxDecoration(
-                  color: AppConstants.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppConstants.primaryPurple.withValues(alpha: 0.08),
-                      blurRadius: 12,
-                      offset: const Offset(0, -3),
-                    ),
-                  ],
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -367,32 +409,32 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
                     if (!ImageService.isPdfPath(_paths[_currentIndex]))
                       _ViewerAction(
                         icon: _isZoomed
-                            ? Icons.zoom_out_rounded
-                            : Icons.zoom_in_rounded,
+                            ? FLucideIcons.zoomOut
+                            : FLucideIcons.zoomIn,
                         label: _isZoomed ? 'Reset' : 'Zoom',
                         onTap: _toggleZoom,
                       ),
                     _ViewerAction(
-                      icon: Icons.rotate_right_rounded,
+                      icon: FLucideIcons.rotateCw,
                       label: 'Rotate',
                       onTap: _rotateRight,
                     ),
                     _ViewerAction(
-                      icon: Icons.share_outlined,
+                      icon: FLucideIcons.share2,
                       label: 'Share',
                       onTap: _shareCurrentFile,
                     ),
                     if (widget.onReplacePage != null)
                       _ViewerAction(
-                        icon: Icons.swap_horiz_rounded,
+                        icon: FLucideIcons.arrowLeftRight,
                         label: 'Replace',
                         onTap: _handleReplacePage,
                       ),
                     if (widget.onDeletePage != null)
                       _ViewerAction(
-                        icon: Icons.delete_outline,
+                        icon: FLucideIcons.trash2,
                         label: 'Delete',
-                        color: AppConstants.urgentRed,
+                        color: AppColors.error,
                         onTap: _handleDeletePage,
                       ),
                   ],
@@ -405,8 +447,6 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
   }
 }
 
-/// Renders all pages of an inserted `.pdf` prescription offline using
-/// `printing`'s cross-platform PDF rasterizer.
 class _PdfDocumentPageView extends StatefulWidget {
   const _PdfDocumentPageView({
     required this.path,
@@ -457,9 +497,12 @@ class _PdfDocumentPageViewState extends State<_PdfDocumentPageView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(color: AppConstants.primaryPurple),
+                CircularProgressIndicator(color: AppColors.forestGreen),
                 SizedBox(height: 12),
-                Text('Rendering PDF prescription...'),
+                Text(
+                  'Rendering PDF prescription...',
+                  style: AppTypography.bodyMuted,
+                ),
               ],
             ),
           );
@@ -467,11 +510,11 @@ class _PdfDocumentPageViewState extends State<_PdfDocumentPageView> {
         if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
           return const Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: EdgeInsets.all(AppSpacing.xl),
               child: Text(
                 'Could not preview this PDF on screen, but you can still tap Share below to open or send it.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
+                style: AppTypography.body,
               ),
             ),
           );
@@ -482,45 +525,41 @@ class _PdfDocumentPageViewState extends State<_PdfDocumentPageView> {
           minScale: 0.8,
           maxScale: 4.5,
           child: ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             itemCount: pages.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 14),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
             itemBuilder: (context, idx) {
               return Container(
                 decoration: BoxDecoration(
-                  color: AppConstants.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppConstants.lavenderBorder),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
                       ),
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.picture_as_pdf_rounded,
-                            size: 18,
-                            color: AppConstants.urgentRed,
+                            FLucideIcons.fileText,
+                            size: 16,
+                            color: AppColors.error,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'PDF Page ${idx + 1} of ${pages.length}',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppConstants.textMuted,
-                            ),
+                            style: AppTypography.label,
                           ),
                         ],
                       ),
                     ),
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(16),
+                        bottom: Radius.circular(AppSpacing.radiusCard),
                       ),
                       child: RotatedBox(
                         quarterTurns: widget.quarterTurns,
@@ -546,7 +585,7 @@ class _ViewerAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.color = AppConstants.textDark,
+    this.color = AppColors.textPrimary,
   });
 
   final IconData icon;
@@ -558,23 +597,30 @@ class _ViewerAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 25, color: color),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: color,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 56,
+          minHeight: AppSpacing.minTouchTarget,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

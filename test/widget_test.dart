@@ -1,8 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 import 'package:mom_dad_health_reminder/main.dart';
+import 'package:mom_dad_health_reminder/theme/app_theme.dart';
 import 'package:mom_dad_health_reminder/models/checkup.dart';
 import 'package:mom_dad_health_reminder/models/medicine.dart';
 import 'package:mom_dad_health_reminder/screens/add_medicine_screen.dart';
@@ -144,7 +146,13 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppConstants.buildTheme(),
+        localizationsDelegates: FLocalizations.localizationsDelegates,
+        supportedLocales: FLocalizations.supportedLocales,
+        theme: AppTheme.materialLight,
+        builder: (context, child) => FTheme(
+          data: AppTheme.foruiLight,
+          child: child ?? const SizedBox.shrink(),
+        ),
         home: const AddMedicineScreen(initialParent: AppConstants.parentMom),
       ),
     );

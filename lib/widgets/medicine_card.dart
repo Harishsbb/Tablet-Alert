@@ -1,15 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../design_system/components/app_surface_card.dart';
+import '../design_system/components/medication_time_indicator.dart';
 import '../models/medicine.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
-import '../utils/constants.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/date_utils.dart';
 import 'rx_image.dart';
 
-/// Clean, responsive mobile-first medicine card:
-/// Row 1: Prescription thumbnail/icon + full-width medicine name & dosage + chevron
-/// Row 2: Selected time slots (Morning/Afternoon/Night) + end-date countdown
+/// Redesigned MedicationCard composing Forui surfaces, badges, and Lucide
+/// icons. Displays name, dosage, repeat schedule, daily slots, remaining
+/// supply countdown, and optional linked prescription thumbnail.
 class MedicineCard extends StatelessWidget {
   const MedicineCard({
     super.key,
@@ -42,156 +47,124 @@ class MedicineCard extends StatelessWidget {
         .toList();
     final hasPrescription = effectiveRxPaths.isNotEmpty;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: AppConstants.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isEndingUrgent
-              ? AppConstants.urgentOrange.withValues(alpha: 0.45)
-              : AppConstants.lavenderBorder,
-          width: 1.5,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: AppSurfaceCard(
+        onTap: onTapDetails,
+        borderColor: isEndingUrgent
+            ? AppColors.error.withValues(alpha: 0.4)
+            : AppColors.border,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        semanticsLabel:
+            '${medicine.medicineName}, ${medicine.dosage}, ${AppDateUtils.remainingDaysLabel(medicine.endDate, fromDate: referenceDate)}',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildThumbnail(hasPrescription, effectiveRxPaths),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        medicine.medicineName,
+                        style: AppTypography.subtitle.copyWith(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${medicine.dosage} · ${AppDateUtils.formatRepeatSchedule(medicine)}',
+                        style: AppTypography.bodyMuted,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(
+                  FLucideIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                ...slots.map(
+                  (slot) => MedicationTimeIndicator(
+                    slot: slot,
+                    minutesSinceMidnight: medicine.minutesForSlot(slot),
+                    compact: true,
+                  ),
+                ),
+                _buildSupplyChip(daysLeft, isEndingUrgent, hasEnded),
+              ],
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppConstants.primaryPurple.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+      ),
+    );
+  }
+
+  Widget _buildSupplyChip(int daysLeft, bool isEndingUrgent, bool hasEnded) {
+    final Color bg;
+    final Color fg;
+    final Color border;
+    final IconData icon;
+
+    if (hasEnded) {
+      bg = AppColors.surfaceMuted;
+      fg = AppColors.textSecondary;
+      border = AppColors.border;
+      icon = FLucideIcons.clock;
+    } else if (isEndingUrgent) {
+      bg = AppColors.errorBg;
+      fg = AppColors.error;
+      border = AppColors.error.withValues(alpha: 0.35);
+      icon = FLucideIcons.triangleAlert;
+    } else {
+      bg = AppColors.limeTint;
+      fg = AppColors.forestGreen;
+      border = AppColors.electricLime.withValues(alpha: 0.45);
+      icon = FLucideIcons.calendarCheck;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5, color: fg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              'Ends ${AppDateUtils.formatDayMonth(medicine.endDate)} · ${AppDateUtils.remainingDaysLabel(medicine.endDate, fromDate: referenceDate)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+            ),
           ),
         ],
-      ),
-      child: InkWell(
-        onTap: onTapDetails,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Row 1: Thumbnail + Full-width Medicine Name & Dosage + Chevron
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _buildThumbnail(hasPrescription, effectiveRxPaths),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          medicine.medicineName,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppConstants.textDark,
-                            height: 1.2,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${medicine.dosage} • ${AppDateUtils.formatRepeatSchedule(medicine)}',
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppConstants.textMuted,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 26,
-                    color: AppConstants.textMuted,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Row 2: Selected time slots + End-date countdown chip
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ...slots.map((slot) {
-                    final mins = medicine.minutesForSlot(slot);
-                    final label = slot == AppConstants.slotAfternoon
-                        ? 'Evening'
-                        : slot;
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppConstants.lightPurple,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _iconForSlot(slot),
-                            size: 15,
-                            color: AppConstants.primaryPurple,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            '$label • ${AppDateUtils.formatMinutes(mins)}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppConstants.deepPurple,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: hasEnded
-                          ? Colors.grey.shade200
-                          : isEndingUrgent
-                          ? AppConstants.urgentRedBg
-                          : AppConstants.softLavender,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: hasEnded
-                            ? Colors.grey.shade300
-                            : isEndingUrgent
-                            ? AppConstants.urgentRed.withValues(alpha: 0.35)
-                            : AppConstants.lavenderBorder,
-                      ),
-                    ),
-                    child: Text(
-                      'Ends ${AppDateUtils.formatDayMonth(medicine.endDate)} • ${AppDateUtils.remainingDaysLabel(medicine.endDate, fromDate: referenceDate)}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: hasEnded
-                            ? AppConstants.textMuted
-                            : isEndingUrgent
-                            ? AppConstants.urgentRed
-                            : AppConstants.primaryPurple,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -206,29 +179,29 @@ class MedicineCard extends StatelessWidget {
           children: [
             if (isPdf)
               Container(
-                width: 58,
-                height: 58,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  color: AppConstants.urgentRedBg,
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppColors.errorBg,
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppConstants.urgentRed.withValues(alpha: 0.35),
+                    color: AppColors.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.picture_as_pdf_rounded,
-                      size: 26,
-                      color: AppConstants.urgentRed,
+                      FLucideIcons.fileText,
+                      size: 20,
+                      color: AppColors.error,
                     ),
                     Text(
                       'PDF',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 9.5,
                         fontWeight: FontWeight.w800,
-                        color: AppConstants.urgentRed,
+                        color: AppColors.error,
                       ),
                     ),
                   ],
@@ -236,83 +209,57 @@ class MedicineCard extends StatelessWidget {
               )
             else
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 child: RxImage(
                   path: firstPath,
-                  width: 58,
-                  height: 58,
+                  width: 50,
+                  height: 50,
                   fit: BoxFit.cover,
                 ),
               ),
             if (effectiveRxPaths.length > 1)
               Positioned(
-                left: 3,
-                top: 3,
+                left: 2,
+                top: 2,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
+                    horizontal: 4,
+                    vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: AppConstants.primaryPurple.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.forestGreen,
+                    borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
                     '${effectiveRxPaths.length}P',
                     style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textOnDark,
                     ),
                   ),
                 ),
               ),
-            Positioned(
-              right: 3,
-              bottom: 3,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.68),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(
-                  Icons.zoom_in,
-                  size: 13,
-                  color: Colors.white,
-                ),
-              ),
-            ),
           ],
         ),
       );
     }
 
     return Container(
-      width: 58,
-      height: 58,
+      width: 50,
+      height: 50,
       decoration: BoxDecoration(
-        color: AppConstants.lightPurple,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.limeTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.electricLime.withValues(alpha: 0.35),
+        ),
       ),
       child: const Icon(
-        Icons.medication_rounded,
-        size: 30,
-        color: AppConstants.primaryPurple,
+        FLucideIcons.pill,
+        size: 22,
+        color: AppColors.forestGreen,
       ),
     );
-  }
-
-  static IconData _iconForSlot(String slot) {
-    switch (slot) {
-      case AppConstants.slotMorning:
-        return Icons.wb_sunny_outlined;
-      case AppConstants.slotAfternoon:
-        return Icons.light_mode_outlined;
-      case AppConstants.slotNight:
-        return Icons.nights_stay_outlined;
-      default:
-        return Icons.access_time_rounded;
-    }
   }
 }

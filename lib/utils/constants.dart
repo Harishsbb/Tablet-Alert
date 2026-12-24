@@ -1,7 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// App-wide constants, accessible color palette, bundled asset paths, and
-/// elderly-friendly Material 3 theme matching the Mom & Dad Health Reminder UI.
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+
+/// App-wide constants, Hive box keys, asset paths, and theme aliases.
+/// Visual tokens live in `lib/theme/` (`AppColors`, `AppSpacing`, `AppTypography`,
+/// `AppTheme`).
 class AppConstants {
   AppConstants._();
 
@@ -48,151 +52,16 @@ class AppConstants {
   static const String checkupsBoxName = 'checkups_box';
   static const String settingsBoxName = 'app_settings_box';
 
-  // Purple-and-white palette with high-contrast semantic colors
-  static const Color primaryPurple = Color(0xFF6A1B9A);
-  static const Color vividPurple = Color(0xFF7B2CBF);
-  static const Color deepPurple = Color(0xFF4A148C);
-  static const Color lightPurple = Color(0xFFF2EBF9);
-  static const Color softLavender = Color(0xFFF7F4FB);
-  static const Color lavenderBorder = Color(0xFFE3D5F2);
-  static const Color white = Color(0xFFFFFFFF);
-  static const Color textDark = Color(0xFF1F1629);
-  static const Color textMuted = Color(0xFF625673);
+  // Legacy color aliases forwarded to centralized AppColors tokens.
+  static const Color white = AppColors.surface;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textMuted = AppColors.textSecondary;
+  static const Color successGreen = AppColors.success;
+  static const Color successGreenBg = AppColors.successBg;
+  static const Color urgentRed = AppColors.error;
+  static const Color urgentOrange = AppColors.warning;
+  static const Color urgentBg = AppColors.warningBg;
+  static const Color urgentRedBg = AppColors.errorBg;
 
-  static const Color successGreen = Color(0xFF238636);
-  static const Color successGreenBg = Color(0xFFE3F5E8);
-
-  static const Color checkupBlueTint = Color(0xFFEAF0FA);
-  static const Color checkupBlueAccent = Color(0xFF3949AB);
-
-  static const Color urgentRed = Color(0xFFC62828);
-  static const Color urgentOrange = Color(0xFFD84315);
-  static const Color urgentBg = Color(0xFFFCEEE6);
-  static const Color urgentRedBg = Color(0xFFFDEAEA);
-
-  static ThemeData buildTheme() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryPurple,
-      primary: primaryPurple,
-      secondary: vividPurple,
-      surface: white,
-      brightness: Brightness.light,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: softLavender,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: primaryPurple,
-        foregroundColor: white,
-        elevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: white,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: white,
-        elevation: 2,
-        shadowColor: primaryPurple.withValues(alpha: 0.10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: lavenderBorder, width: 1.2),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primaryPurple,
-          foregroundColor: white,
-          minimumSize: const Size(140, 56),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          textStyle: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: primaryPurple,
-          minimumSize: const Size(120, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          side: const BorderSide(color: primaryPurple, width: 1.5),
-          textStyle: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 16,
-        ),
-        labelStyle: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: textMuted,
-        ),
-        hintStyle: TextStyle(
-          fontSize: 16,
-          color: textMuted.withValues(alpha: 0.65),
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: lavenderBorder, width: 1.5),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: lavenderBorder, width: 1.5),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: primaryPurple, width: 2.2),
-        ),
-      ),
-      textTheme: const TextTheme(
-        headlineMedium: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: textDark,
-        ),
-        headlineSmall: TextStyle(
-          fontSize: 23,
-          fontWeight: FontWeight.w700,
-          color: textDark,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: textDark,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: textDark,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w500,
-          color: textDark,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 15,
-          color: textMuted,
-        ),
-      ),
-    );
-  }
+  static ThemeData buildTheme() => AppTheme.materialLight;
 }
