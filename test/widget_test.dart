@@ -89,14 +89,14 @@ void main() {
       await tester.pumpWidget(const MomDadHealthReminderApp());
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text(AppConstants.appName), findsOneWidget);
+      expect(find.textContaining(AppConstants.appName), findsOneWidget);
       expect(find.text("Mom's Prescription"), findsOneWidget);
-      expect(find.text("Today's Tablet Count"), findsOneWidget);
-      expect(find.text('Morning'), findsOneWidget);
-      expect(find.text('Evening'), findsOneWidget);
-      expect(find.text('Night'), findsOneWidget);
-      expect(find.text('DILNIP 20MG'), findsOneWidget);
-      expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
+      expect(find.text("TODAY'S TIMELINE"), findsOneWidget);
+      expect(find.textContaining('Morning'), findsWidgets);
+      expect(find.textContaining('Evening'), findsWidgets);
+      expect(find.textContaining('Night'), findsWidgets);
+      expect(find.text('DILNIP 20MG'), findsWidgets);
+      expect(find.text('ETILOF CR 1.5MG'), findsWidgets);
       expect(find.text('Test Notification'), findsOneWidget);
       expect(find.text('PDF / Backup Data'), findsOneWidget);
       expect(find.text('Insert PDF'), findsOneWidget);
@@ -132,7 +132,7 @@ void main() {
       await tester.tap(find.text('Reminders'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Medicine Reminders'), findsOneWidget);
-      expect(find.text('Upcoming Alerts'), findsOneWidget);
+      expect(find.text('UPCOMING ALERTS'), findsOneWidget);
     },
   );
 

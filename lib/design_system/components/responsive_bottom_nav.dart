@@ -5,8 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/constants.dart';
 
-/// Destination descriptor shared by mobile floating bottom navigation and
-/// tablet/desktop navigation rail.
+/// Destination descriptor shared by mobile bottom bar and tablet/web side rail.
 class AppNavItem {
   const AppNavItem({
     required this.label,
@@ -28,9 +27,8 @@ const List<AppNavItem> kPrimaryNavItems = [
   AppNavItem(label: 'Profile', icon: FLucideIcons.user),
 ];
 
-/// Forest-green floating bottom navigation bar inspired by the official
-/// Tablet Alert visual direction: white inactive icons, Electric Lime active
-/// pill highlight, clear labels, and >=48dp touch targets.
+/// Light, refined bottom navigation bar — crisp white surface with a hairline
+/// top divider, understated active indicator, and zero heavy dark floating bulk.
 class FloatingBottomNavBar extends StatelessWidget {
   const FloatingBottomNavBar({
     super.key,
@@ -46,144 +44,99 @@ class FloatingBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        bottomInset + AppSpacing.floatingNavBottomOffset,
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 1),
+        ),
       ),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Container(
-            height: AppSpacing.floatingNavHeight,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.forestGreen,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppColors.borderOnDark,
-                width: 1,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.navShadow,
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(items.length, (index) {
-                final item = items[index];
-                final active = index == selectedIndex;
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SizedBox(
+        height: 62,
+        child: Row(
+          children: List.generate(items.length, (index) {
+            final item = items[index];
+            final active = index == selectedIndex;
 
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    label: item.label,
-                    child: InkWell(
-                      onTap: () => onSelect(index),
-                      borderRadius: BorderRadius.circular(18),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+            return Expanded(
+              child: Semantics(
+                button: true,
+                selected: active,
+                label: item.label,
+                child: InkWell(
+                  onTap: () => onSelect(index),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 6,
-                        ),
+                        height: 2.5,
+                        width: active ? 22 : 0,
+                        margin: const EdgeInsets.only(bottom: 7),
                         decoration: BoxDecoration(
-                          color: active
-                              ? AppColors.forestSurfaceElevated
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(18),
+                          color: AppColors.electricLime,
+                          borderRadius: BorderRadius.circular(99),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Icon(
-                                  item.icon,
-                                  size: 20,
-                                  color: active
-                                      ? AppColors.electricLime
-                                      : AppColors.textOnDark.withValues(
-                                          alpha: 0.72,
-                                        ),
-                                ),
-                                if (item.badgeCount > 0)
-                                  Positioned(
-                                    right: -6,
-                                    top: -4,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                        vertical: 1,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.error,
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Text(
-                                        item.badgeCount > 9
-                                            ? '9+'
-                                            : '${item.badgeCount}',
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.textOnDark,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: active
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: active
-                                      ? AppColors.electricLime
-                                      : AppColors.textOnDark.withValues(
-                                          alpha: 0.78,
-                                        ),
+                      ),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            item.icon,
+                            size: 20,
+                            color: active
+                                ? AppColors.forestGreen
+                                : AppColors.textDisabled,
+                          ),
+                          if (item.badgeCount > 0)
+                            Positioned(
+                              right: -6,
+                              top: -3,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.error,
+                                  shape: BoxShape.circle,
                                 ),
                               ),
                             ),
-                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          item.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: active
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: active
+                                ? AppColors.forestGreen
+                                : AppColors.textSecondary,
+                            letterSpacing: -0.1,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                );
-              }),
-            ),
-          ),
+                ),
+              ),
+            );
+          }),
         ),
       ),
     );
   }
 }
 
-/// Forest-green adaptive side navigation rail shown on wide tablet/web screens
-/// (>= 960px) so layouts never simply stretch phone chrome across wide displays.
+/// Refined warm-white side navigation rail for wide tablet/desktop layouts
+/// (>= 960px), with razor-thin right border and calm lime active indicator.
 class AppSideNavRail extends StatelessWidget {
   const AppSideNavRail({
     super.key,
@@ -199,8 +152,13 @@ class AppSideNavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 224,
-      color: AppColors.deepGreen,
+      width: 220,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          right: BorderSide(color: AppColors.border, width: 1),
+        ),
+      ),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -215,25 +173,25 @@ class AppSideNavRail extends StatelessWidget {
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(9),
                       child: Image.asset(
                         AppConstants.appLogoAsset,
-                        width: 34,
-                        height: 34,
+                        width: 30,
+                        height: 30,
                         fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: 9),
                     const Expanded(
                       child: Text(
                         AppConstants.appName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textOnDark,
-                          letterSpacing: -0.2,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.3,
                         ),
                       ),
                     ),
@@ -241,63 +199,66 @@ class AppSideNavRail extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Text(
+                  'CARE PLAN',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.9,
+                    color: AppColors.textDisabled,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
               ...List.generate(items.length, (index) {
                 final item = items[index];
                 final active = index == selectedIndex;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 2),
                   child: Semantics(
                     button: true,
                     selected: active,
                     label: item.label,
                     child: InkWell(
                       onTap: () => onSelect(index),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      borderRadius: BorderRadius.circular(10),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        constraints: const BoxConstraints(
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
+                        duration: const Duration(milliseconds: 160),
+                        constraints: const BoxConstraints(minHeight: 42),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 10,
+                          horizontal: 10,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           color: active
-                              ? AppColors.forestSurfaceElevated
+                              ? AppColors.limeTint
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusMd,
-                          ),
-                          border: active
-                              ? Border.all(
-                                  color: AppColors.electricLime.withValues(
-                                    alpha: 0.45,
-                                  ),
-                                )
-                              : null,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               item.icon,
-                              size: 19,
+                              size: 18,
                               color: active
-                                  ? AppColors.electricLime
-                                  : AppColors.textOnDarkMuted,
+                                  ? AppColors.forestGreen
+                                  : AppColors.textSecondary,
                             ),
-                            const SizedBox(width: AppSpacing.sm),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 item.label,
                                 style: TextStyle(
-                                  fontSize: 14.5,
+                                  fontSize: 14,
                                   fontWeight: active
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: active
-                                      ? AppColors.textOnDark
-                                      : AppColors.textOnDarkMuted,
+                                      ? AppColors.forestGreen
+                                      : AppColors.textSecondary,
+                                  letterSpacing: -0.1,
                                 ),
                               ),
                             ),
@@ -318,28 +279,22 @@ class AppSideNavRail extends StatelessWidget {
                 );
               }),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: AppColors.forestGreen,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  border: Border.all(color: AppColors.borderOnDark),
-                ),
-                child: const Row(
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       FLucideIcons.shieldCheck,
-                      size: 16,
-                      color: AppColors.softLime,
+                      size: 14,
+                      color: AppColors.success,
                     ),
-                    SizedBox(width: AppSpacing.xs),
-                    Expanded(
+                    const SizedBox(width: 7),
+                    const Expanded(
                       child: Text(
-                        'Offline-first\nLocal storage',
+                        'Stored privately offline',
                         style: TextStyle(
                           fontSize: 12,
-                          height: 1.3,
-                          color: AppColors.textOnDarkMuted,
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),

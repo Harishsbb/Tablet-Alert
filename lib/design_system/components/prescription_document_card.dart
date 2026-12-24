@@ -6,10 +6,9 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/rx_image.dart';
-import 'app_surface_card.dart';
 
-/// Shared per-parent prescription document card with thumbnail strip, PDF
-/// indicators, and accessible Add / View actions built with Forui buttons.
+/// Refined prescription document strip — flat hairline container with crisp
+/// thumbnail previews and quiet inline actions.
 class PrescriptionDocumentCard extends StatelessWidget {
   const PrescriptionDocumentCard({
     super.key,
@@ -34,192 +33,169 @@ class PrescriptionDocumentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasRx = pagePaths.isNotEmpty;
 
-    return AppSurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: const Icon(
-                  FLucideIcons.fileText,
-                  size: 19,
-                  color: AppColors.forestGreen,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                "$parentName's Prescription",
+                style: AppTypography.subtitle,
+              ),
+            ),
+            if (hasRx)
+              InkWell(
+                onTap: onShowAddSheet,
+                borderRadius: BorderRadius.circular(8),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        FLucideIcons.plus,
+                        size: 14,
+                        color: AppColors.forestGreen,
+                      ),
+                      SizedBox(width: 3),
+                      Text(
+                        'Add page',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.forestGreen,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: hasRx
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 62,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: pagePaths.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final itemPath = pagePaths[index];
+                            final isPdf = ImageService.isPdfPath(itemPath);
+                            return InkWell(
+                              onTap: () => onViewPage(index),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                width: 52,
+                                height: 62,
+                                decoration: BoxDecoration(
+                                  color: isPdf
+                                      ? AppColors.errorBg
+                                      : AppColors.surfaceMuted,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: isPdf
+                                      ? const Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              FLucideIcons.fileText,
+                                              size: 18,
+                                              color: AppColors.error,
+                                            ),
+                                            SizedBox(height: 2),
+                                            Text(
+                                              'PDF',
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.error,
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : RxImage(
+                                          path: itemPath,
+                                          width: 52,
+                                          height: 62,
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FButton(
+                      variant: .outline,
+                      size: .sm,
+                      onPress: () => onViewPage(0),
+                      prefix: const Icon(FLucideIcons.eye, size: 14),
+                      child: Text(
+                        pagePaths.length > 1
+                            ? 'View (${pagePaths.length})'
+                            : 'View',
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "$parentName's Prescription",
-                      style: AppTypography.subtitle,
-                    ),
-                    Text(
-                      hasRx
-                          ? '${pagePaths.length} ${pagePaths.length == 1 ? 'page' : 'pages'} saved · Shared across all tablets'
-                          : 'Upload once — linked to all of $parentName\'s medicines',
+                      'Upload once — linked to all of $parentName’s tablets.',
                       style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FButton(
+                          variant: .outline,
+                          size: .sm,
+                          onPress: onAddFromGallery,
+                          prefix: const Icon(FLucideIcons.image, size: 14),
+                          child: const Text('Gallery'),
+                        ),
+                        FButton(
+                          size: .sm,
+                          onPress: onAddFromCamera,
+                          prefix: const Icon(FLucideIcons.camera, size: 14),
+                          child: const Text('Camera'),
+                        ),
+                        FButton(
+                          variant: .outline,
+                          size: .sm,
+                          onPress: onAddPdf,
+                          prefix: const Icon(FLucideIcons.fileUp, size: 14),
+                          child: const Text('Insert PDF'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          if (hasRx) ...[
-            SizedBox(
-              height: 92,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: pagePaths.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(width: AppSpacing.xs),
-                itemBuilder: (context, index) {
-                  final itemPath = pagePaths[index];
-                  final isPdf = ImageService.isPdfPath(itemPath);
-                  return Semantics(
-                    button: true,
-                    label: isPdf
-                        ? 'View PDF prescription ${index + 1}'
-                        : 'View prescription page ${index + 1}',
-                    child: InkWell(
-                      onTap: () => onViewPage(index),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                      child: Stack(
-                        children: [
-                          if (isPdf)
-                            Container(
-                              width: 78,
-                              height: 92,
-                              decoration: BoxDecoration(
-                                color: AppColors.errorBg,
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.radiusMd,
-                                ),
-                                border: Border.all(
-                                  color: AppColors.error.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    FLucideIcons.fileText,
-                                    size: 26,
-                                    color: AppColors.error,
-                                  ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'PDF',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.error,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusMd,
-                              ),
-                              child: RxImage(
-                                path: itemPath,
-                                width: 78,
-                                height: 92,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          Positioned(
-                            left: 4,
-                            bottom: 4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.deepGreen.withValues(
-                                  alpha: 0.86,
-                                ),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                isPdf ? 'PDF ${index + 1}' : 'P${index + 1}',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textOnDark,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                FButton(
-                  onPress: () => onViewPage(0),
-                  prefix: const Icon(FLucideIcons.eye, size: 16),
-                  child: Text(
-                    pagePaths.length > 1
-                        ? 'View All (${pagePaths.length})'
-                        : 'View',
-                  ),
-                ),
-                FButton(
-                  variant: .outline,
-                  onPress: onShowAddSheet,
-                  prefix: const Icon(FLucideIcons.plus, size: 16),
-                  child: const Text('Add Page / PDF'),
-                ),
-              ],
-            ),
-          ] else
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                FButton(
-                  variant: .outline,
-                  onPress: onAddFromGallery,
-                  prefix: const Icon(FLucideIcons.image, size: 16),
-                  child: const Text('Gallery'),
-                ),
-                FButton(
-                  onPress: onAddFromCamera,
-                  prefix: const Icon(FLucideIcons.camera, size: 16),
-                  child: const Text('Camera'),
-                ),
-                FButton(
-                  variant: .outline,
-                  onPress: onAddPdf,
-                  prefix: const Icon(FLucideIcons.fileUp, size: 16),
-                  child: const Text('Insert PDF'),
-                ),
-              ],
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

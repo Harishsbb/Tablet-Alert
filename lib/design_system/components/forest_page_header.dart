@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
 
-/// Crisp Forest-green rounded page header shared across secondary tabs
-/// (Medications, Checkups, Reminders, Profile & Settings).
+/// Compact, editorial canvas page header — replaces the heavy rounded dark slab
+/// with clean typography, crisp bottom hairline, and calm whitespace.
 class ForestPageHeader extends StatelessWidget {
   const ForestPageHeader({
     super.key,
@@ -23,23 +24,24 @@ class ForestPageHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
+        AppSpacing.md,
         topInset + AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.sm,
       ),
       decoration: const BoxDecoration(
-        color: AppColors.forestGreen,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(AppSpacing.radiusHeader),
+        color: AppColors.background,
+        border: Border(
+          bottom: BorderSide(color: AppColors.border, width: 1),
         ),
       ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
-            maxWidth: AppSpacing.maxContentWidth,
+            maxWidth: AppSpacing.maxListWidth,
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
@@ -48,12 +50,7 @@ class ForestPageHeader extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textOnDark,
-                        letterSpacing: -0.3,
-                      ),
+                      style: AppTypography.display,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -61,10 +58,7 @@ class ForestPageHeader extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: AppColors.textOnDarkMuted,
-                        ),
+                        style: AppTypography.bodyMuted,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

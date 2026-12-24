@@ -1,15 +1,14 @@
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design_system/components/app_surface_card.dart';
 import '../models/checkup.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/date_utils.dart';
 
-/// Redesigned doctor checkup card composing Forui buttons and badges with
-/// Clinical Minimalism spacing and clear reminder status.
+/// Editorial doctor checkup row with a crisp calendar date block on the left,
+/// clear appointment hierarchy, and compact Edit/Delete actions.
 class CheckupCard extends StatelessWidget {
   const CheckupCard({
     super.key,
@@ -32,143 +31,171 @@ class CheckupCard extends StatelessWidget {
     final bool isPast = daysUntil < 0;
     final bool isUrgent = daysUntil >= 0 && daysUntil <= 3;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: AppSurfaceCard(
-        borderColor: isUrgent
-            ? AppColors.warning.withValues(alpha: 0.45)
-            : AppColors.border,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: isPast ? AppColors.surfaceMuted : AppColors.infoBg,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    FLucideIcons.stethoscope,
-                    size: 22,
-                    color: isPast ? AppColors.textSecondary : AppColors.info,
-                  ),
+    final monthShort = AppDateUtils.formatDayMonth(checkup.appointmentDateTime)
+        .split(' ')
+        .last
+        .toUpperCase();
+    final dayNum = checkup.appointmentDateTime.day.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+        border: Border.all(
+          color: isUrgent
+              ? AppColors.warning.withValues(alpha: 0.45)
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Editorial date block
+              Container(
+                width: 50,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isPast
+                      ? AppColors.surfaceMuted
+                      : (isUrgent
+                            ? AppColors.warningBg
+                            : AppColors.limeTint),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          FBadge(
-                            child: Text(checkup.parentName),
-                          ),
-                          FBadge(
-                            variant: isUrgent ? .destructive : .secondary,
-                            child: Text(
-                              AppDateUtils.checkupCountdownLabel(
-                                checkup.appointmentDateTime,
-                                fromDate: referenceDate,
-                              ),
-                            ),
-                          ),
-                        ],
+                child: Column(
+                  children: [
+                    Text(
+                      monthShort,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: isPast
+                            ? AppColors.textSecondary
+                            : (isUrgent
+                                  ? AppColors.warning
+                                  : AppColors.forestGreen),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        checkup.checkupTitle,
-                        style: AppTypography.subtitle.copyWith(fontSize: 16.5),
+                    ),
+                    Text(
+                      dayNum,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        height: 1.05,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: isPast
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        checkup.doctorOrHospital,
-                        style: AppTypography.bodyMuted,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                border: Border.all(color: AppColors.border),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        FLucideIcons.calendarClock,
-                        size: 16,
-                        color: AppColors.forestGreen,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          AppDateUtils.formatDateTime(
-                            checkup.appointmentDateTime,
-                          ),
-                          style: AppTypography.bodyMedium.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            checkup.checkupTitle,
+                            style: AppTypography.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Reminders: 3 days before, 1 day before & appointment day',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                        const SizedBox(width: 6),
+                        Text(
+                          AppDateUtils.checkupCountdownLabel(
+                            checkup.appointmentDateTime,
+                            fromDate: referenceDate,
+                          ),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isUrgent
+                                ? AppColors.warning
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (checkup.notes != null && checkup.notes!.trim().isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Notes: ${checkup.notes!}',
-                style: AppTypography.bodyMuted,
+                    const SizedBox(height: 2),
+                    Text(
+                      checkup.doctorOrHospital,
+                      style: AppTypography.bodyMuted,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppDateUtils.formatTime(
+                        checkup.appointmentDateTime.hour,
+                        checkup.appointmentDateTime.minute,
+                      ),
+                      style: AppTypography.time.copyWith(
+                        fontSize: 12,
+                        color: AppColors.forestGreen,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FButton(
-                  variant: .outline,
-                  size: .sm,
-                  onPress: onEdit,
-                  prefix: const Icon(FLucideIcons.pencil, size: 14),
-                  child: const Text('Edit'),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                FButton(
-                  variant: .destructive,
-                  size: .sm,
-                  onPress: onDelete,
-                  prefix: const Icon(FLucideIcons.trash2, size: 14),
-                  child: const Text('Delete'),
-                ),
-              ],
+          ),
+          if (checkup.notes != null && checkup.notes!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              checkup.notes!,
+              style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          const FDivider(
+            style: .delta(padding: .value(EdgeInsets.zero)),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              const Icon(
+                FLucideIcons.bell,
+                size: 13,
+                color: AppColors.textDisabled,
+              ),
+              const SizedBox(width: 5),
+              const Expanded(
+                child: Text(
+                  '3d, 1d & same-day reminders',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              FButton(
+                variant: .ghost,
+                size: .sm,
+                onPress: onEdit,
+                child: const Text('Edit'),
+              ),
+              FButton(
+                variant: .ghost,
+                size: .sm,
+                onPress: onDelete,
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(color: AppColors.error),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

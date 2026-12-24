@@ -4,10 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
-import 'app_surface_card.dart';
 
-/// Chronological reminder item used in the Reminders tab for dose reminders,
-/// 6-day refill countdown alerts, and doctor checkups.
+/// Clean chronological reminder row designed for grouped hairline lists.
 class ReminderTimelineItem extends StatelessWidget {
   const ReminderTimelineItem({
     super.key,
@@ -20,7 +18,6 @@ class ReminderTimelineItem extends StatelessWidget {
     required this.onTap,
   });
 
-  /// 'Medicine', 'Expiry', or 'Checkup'
   final String kind;
   final String title;
   final String subtitle;
@@ -41,35 +38,29 @@ class ReminderTimelineItem extends StatelessWidget {
     return AppColors.forestGreen;
   }
 
-  Color get _tint {
-    if (isUrgent) return AppColors.errorBg;
-    if (kind == 'Checkup') return AppColors.infoBg;
-    return AppColors.limeTint;
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: AppSurfaceCard(
-        onTap: onTap,
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        backgroundColor: isUrgent && isToday
-            ? AppColors.errorBg
-            : AppColors.surface,
-        borderColor: isUrgent && isToday
-            ? AppColors.error.withValues(alpha: 0.35)
-            : AppColors.border,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 12,
+        ),
         child: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                color: _tint,
-                borderRadius: BorderRadius.circular(12),
+                color: isUrgent
+                    ? AppColors.errorBg
+                    : (kind == 'Checkup'
+                          ? AppColors.infoBg
+                          : AppColors.surfaceMuted),
+                borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(_icon, size: 19, color: _accent),
+              child: Icon(_icon, size: 16, color: _accent),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -78,16 +69,16 @@ class ReminderTimelineItem extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppTypography.subtitle.copyWith(fontSize: 15),
+                    style: AppTypography.subtitle.copyWith(fontSize: 14.5),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isUrgent ? FontWeight.w700 : FontWeight.w400,
+                      fontSize: 12.5,
+                      fontWeight: isUrgent ? FontWeight.w600 : FontWeight.w400,
                       color: isUrgent
                           ? AppColors.error
                           : AppColors.textSecondary,
@@ -99,23 +90,15 @@ class ReminderTimelineItem extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
+            Text(
+              dateLabel,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
                 color: isToday
                     ? (isUrgent ? AppColors.error : AppColors.forestGreen)
-                    : AppColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-              ),
-              child: Text(
-                dateLabel,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: isToday
-                      ? AppColors.textOnDark
-                      : AppColors.textSecondary,
-                ),
+                    : AppColors.textSecondary,
               ),
             ),
           ],

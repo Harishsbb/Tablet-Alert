@@ -12,28 +12,28 @@ class AppSpacing {
   static const double xxl = 32;
   static const double xxxl = 40;
 
-  // Consistent card corner radii (14–18dp primary range)
-  static const double radiusSm = 10;
-  static const double radiusMd = 14;
+  // Consistent corner radii
+  static const double radiusSm = 8;
+  static const double radiusMd = 12;
   static const double radiusCard = 16;
   static const double radiusLg = 18;
-  static const double radiusHeader = 26;
+  static const double radiusHeader = 22;
   static const double radiusPill = 999;
 
   // Accessibility minimum touch targets
   static const double minTouchTarget = 48;
-  static const double buttonHeight = 52;
-  static const double buttonHeightLg = 56;
+  static const double buttonHeight = 48;
+  static const double buttonHeightLg = 52;
 
-  // Floating bottom navigation dimensions
-  static const double floatingNavHeight = 68;
-  static const double floatingNavBottomOffset = 14;
-  static const double floatingNavClearance = 104;
+  // Refined light bottom navigation clearance
+  static const double floatingNavHeight = 62;
+  static const double floatingNavBottomOffset = 0;
+  static const double floatingNavClearance = 32;
 
   // Responsive breakpoints
   static const double tabletBreakpoint = 640;
-  static const double desktopBreakpoint = 1024;
-  static const double maxContentWidth = 1120;
-  static const double maxFormWidth = 760;
-  static const double maxListWidth = 960;
+  static const double desktopBreakpoint = 960;
+  static const double maxContentWidth = 1040;
+  static const double maxFormWidth = 720;
+  static const double maxListWidth = 880;
 }

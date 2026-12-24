@@ -2,90 +2,111 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-/// Accessible, clean sans-serif typography scale for Tablet Alert.
-/// Tuned for elderly readability, crisp hierarchy, and comfortable text scaling.
+/// Editorial, restrained sans-serif typography scale with tabular figures for
+/// medication times, dates, and countdowns.
 class AppTypography {
   AppTypography._();
 
+  static const _tabular = [FontFeature.tabularFigures()];
+
   static const TextStyle display = TextStyle(
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: FontWeight.w700,
-    height: 1.2,
-    letterSpacing: -0.4,
+    height: 1.18,
+    letterSpacing: -0.5,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle headline = TextStyle(
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
-    height: 1.25,
-    letterSpacing: -0.25,
+    height: 1.24,
+    letterSpacing: -0.35,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle title = TextStyle(
-    fontSize: 17.5,
+    fontSize: 16.5,
     fontWeight: FontWeight.w700,
     height: 1.3,
-    letterSpacing: -0.15,
+    letterSpacing: -0.2,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle subtitle = TextStyle(
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
-    height: 1.35,
+    height: 1.32,
+    letterSpacing: -0.1,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle body = TextStyle(
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: FontWeight.w400,
     height: 1.45,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle bodyMedium = TextStyle(
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: FontWeight.w500,
-    height: 1.4,
+    height: 1.38,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle bodyMuted = TextStyle(
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.4,
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle label = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    letterSpacing: 0.1,
+  /// Uppercase quiet section eyebrow (e.g. "TODAY'S SCHEDULE", "PRESCRIPTION").
+  static const TextStyle eyebrow = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    letterSpacing: 0.75,
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle badge = TextStyle(
-    fontSize: 12,
+  static const TextStyle label = TextStyle(
+    fontSize: 12.5,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle time = TextStyle(
+    fontSize: 13,
     fontWeight: FontWeight.w700,
     height: 1.2,
-    letterSpacing: 0.1,
+    letterSpacing: -0.1,
+    fontFeatures: _tabular,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle badge = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    fontFeatures: _tabular,
   );
 
   static const TextStyle metric = TextStyle(
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: FontWeight.w800,
     height: 1.1,
     letterSpacing: -0.5,
+    fontFeatures: _tabular,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle button = TextStyle(
-    fontSize: 15.5,
-    fontWeight: FontWeight.w700,
+    fontSize: 14.5,
+    fontWeight: FontWeight.w600,
     height: 1.2,
-    letterSpacing: 0.0,
+    letterSpacing: -0.05,
   );
 }

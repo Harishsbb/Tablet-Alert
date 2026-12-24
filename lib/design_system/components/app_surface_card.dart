@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
-/// Foundational white content surface composing Forui's [FCard] with
-/// Clinical Minimalism borders, 16dp radius, and subtle ambient elevation.
+/// Flat hairline-bordered white surface composing Forui's [FCard].
+/// No heavy drop shadows — relies on surface contrast and clean 1px hairlines.
 class AppSurfaceCard extends StatelessWidget {
   const AppSurfaceCard({
     super.key,
@@ -31,41 +31,29 @@ class AppSurfaceCard extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
     final inner = Padding(padding: padding, child: child);
 
-    final card = Container(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: FCard(
-        style: .delta(
-          decoration: .value(
-            ShapeDecoration(
-              color: backgroundColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: borderColor, width: 1.1),
-              ),
+    final card = FCard(
+      style: .delta(
+        decoration: .value(
+          ShapeDecoration(
+            color: backgroundColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(color: borderColor, width: 1),
             ),
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null
-            ? inner
-            : Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: radius,
-                  child: inner,
-                ),
-              ),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? inner
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: inner,
+              ),
+            ),
     );
 
     if (semanticsLabel != null) {

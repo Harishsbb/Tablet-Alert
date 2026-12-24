@@ -4,10 +4,9 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/components/accessible_empty_state.dart';
-import '../design_system/components/app_surface_card.dart';
 import '../design_system/components/daily_medication_summary.dart';
-import '../design_system/components/dashboard_section_header.dart';
 import '../design_system/components/forest_page_header.dart';
+import '../design_system/components/grouped_list_container.dart';
 import '../design_system/components/parent_profile_switcher.dart';
 import '../design_system/components/prescription_document_card.dart';
 import '../design_system/components/refill_countdown_card.dart';
@@ -25,16 +24,17 @@ import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/date_utils.dart';
 import '../widgets/checkup_card.dart';
-import '../widgets/dashboard_card.dart';
 import '../widgets/medicine_card.dart';
 import 'add_checkup_screen.dart';
 import 'add_medicine_screen.dart';
 import 'medicine_details_screen.dart';
 import 'prescription_view_screen.dart';
 
-/// Main application shell featuring responsive navigation (floating Forest-green
-/// bottom bar on phones/tablets, persistent Forest-green side rail on wide
-/// displays) and all 5 redesigned screens.
+/// Main application shell featuring Editorial Clinical Minimalism:
+/// - Light, refined bottom navigation on phones/tablets
+/// - Light hairline side navigation rail on wide displays (>= 960px)
+/// - Visual surface hierarchy: open canvas, hairline grouped lists, and a
+///   single Forest-green focal anchor for the next upcoming dose.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -103,23 +103,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final useSideRail = constraints.maxWidth >= 960;
+        final useSideRail =
+            constraints.maxWidth >= AppSpacing.desktopBreakpoint;
 
         final content = AnimatedBuilder(
           animation: listenable,
           builder: (context, _) {
             switch (_navIndex) {
               case 1:
-                return _buildMedicationsTab(db, hasFloatingNav: !useSideRail);
+                return _buildMedicationsTab(db);
               case 2:
-                return _buildCheckupsTab(db, hasFloatingNav: !useSideRail);
+                return _buildCheckupsTab(db);
               case 3:
-                return _buildRemindersTab(db, hasFloatingNav: !useSideRail);
+                return _buildRemindersTab(db);
               case 4:
-                return _buildProfileTab(db, hasFloatingNav: !useSideRail);
+                return _buildProfileTab(db);
               case 0:
               default:
-                return _buildHomeDashboardTab(db, hasFloatingNav: !useSideRail);
+                return _buildHomeDashboardTab(db);
             }
           },
         );
@@ -141,7 +142,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          extendBody: true,
           body: content,
           bottomNavigationBar: FloatingBottomNavBar(
             selectedIndex: _navIndex,
@@ -153,39 +153,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 0: Home Dashboard
+  // Tab 0: Home Care Plan Dashboard
   // ---------------------------------------------------------------------------
 
-  String? _nextDoseLabel(List<Medicine> todaysMedicines) {
-    if (todaysMedicines.isEmpty) return null;
-    final nowMinutes = _now.hour * 60 + _now.minute;
-    int? soonestUpcoming;
-    int? earliestAny;
-
-    for (final med in todaysMedicines) {
-      for (final slot in med.effectiveTimeSlots) {
-        final mins = med.minutesForSlot(slot);
-        if (earliestAny == null || mins < earliestAny) earliestAny = mins;
-        if (mins >= nowMinutes) {
-          if (soonestUpcoming == null || mins < soonestUpcoming) {
-            soonestUpcoming = mins;
-          }
-        }
-      }
-    }
-
-    if (soonestUpcoming != null) {
-      return 'Next ${AppDateUtils.formatMinutes(soonestUpcoming)}';
-    }
-    return earliestAny != null
-        ? 'Done · ${AppDateUtils.formatMinutes(earliestAny)}'
-        : null;
-  }
-
-  Widget _buildHomeDashboardTab(
-    DatabaseService db, {
-    required bool hasFloatingNav,
-  }) {
+  Widget _buildHomeDashboardTab(DatabaseService db) {
     final today = AppDateUtils.dateOnly(_now);
     final todaysMedicines = db.getScheduledMedicinesForParent(
       _selectedParent,
@@ -199,10 +170,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ..sort((a, b) => a.endDate.compareTo(b.endDate));
 
     final totalDoses = db.getTotalDosesCount(_selectedParent, date: today);
-    final slotCounts = db.getSlotTabletCountsForParent(
-      _selectedParent,
-      date: today,
-    );
     final upcomingCheckups = db.getUpcomingCheckupsForParent(
       _selectedParent,
       from: _now,
@@ -214,385 +181,258 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         .getParentPrescriptionPaths(_selectedParent)
         .where((p) => ImageService.instance.imageExists(p))
         .toList();
-    final nextDose = _nextDoseLabel(todaysMedicines);
-    final bottomPad = hasFloatingNav
-        ? AppSpacing.floatingNavClearance
-        : AppSpacing.xl;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: bottomPad),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeroHeader(),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                0,
               ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  0,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!_notificationsEnabled) ...[
-                      _buildPermissionBanner(),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    ParentProfileSwitcher(
-                      selectedParent: _selectedParent,
-                      onChanged: (parent) =>
-                          setState(() => _selectedParent = parent),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildCompactHeader(),
+                  const SizedBox(height: AppSpacing.md),
 
-                    // Summary + Highlights adaptive grid
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isWide =
-                            constraints.maxWidth >= AppSpacing.tabletBreakpoint;
+                  if (!_notificationsEnabled) ...[
+                    _buildPermissionBanner(),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
 
-                        final summaryCard = DailyMedicationSummary(
-                          todaysMedicineCount: todaysMedicines.length,
-                          totalDosesCount: totalDoses,
-                          morningCount:
-                              slotCounts[AppConstants.slotMorning] ?? 0,
-                          eveningCount:
-                              slotCounts[AppConstants.slotAfternoon] ?? 0,
-                          nightCount: slotCounts[AppConstants.slotNight] ?? 0,
-                          nextDoseLabel: nextDose,
-                          onTap: () => setState(() => _navIndex = 1),
-                        );
+                  // Responsive 2-column editorial layout on tablet/web
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide =
+                          constraints.maxWidth >= AppSpacing.tabletBreakpoint + 80;
 
-                        final checkupCard = DashboardCard(
-                          title: 'Next Checkup',
-                          value: nextCheckup == null
-                              ? 'None scheduled'
-                              : nextCheckup.checkupTitle,
-                          subtitle: nextCheckup == null
-                              ? 'Tap to add doctor appointment'
-                              : '${AppDateUtils.formatShortDate(nextCheckup.appointmentDateTime)} · ${AppDateUtils.checkupCountdownLabel(nextCheckup.appointmentDateTime, fromDate: _now)}',
-                          icon: FLucideIcons.stethoscope,
-                          accentColor: AppColors.info,
-                          iconBackground: AppColors.infoBg,
-                          onTap: () => setState(() => _navIndex = 2),
-                        );
+                      final primaryColumn = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DailyMedicationSummary(
+                            todaysMedicines: todaysMedicines,
+                            totalDosesCount: totalDoses,
+                            now: _now,
+                            onTapMedicine: _openMedicineDetails,
+                            onViewAll: () => setState(() => _navIndex = 1),
+                            onAddMedicine: _openAddMedicine,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          RefillCountdownCard(
+                            endingSoon: endingSoonMedicines,
+                            referenceDate: today,
+                            onTapMedicine: _openMedicineDetails,
+                            onViewAll: () => setState(() {
+                              _reminderFilter = 'Expiry';
+                              _navIndex = 3;
+                            }),
+                          ),
+                        ],
+                      );
 
-                        final refillCard = RefillCountdownCard(
-                          endingSoon: endingSoonMedicines,
-                          referenceDate: today,
-                          onTapMedicine: _openMedicineDetails,
-                          onViewAll: () => setState(() {
-                            _reminderFilter = 'Expiry';
-                            _navIndex = 3;
-                          }),
-                        );
-
-                        if (isWide) {
-                          return Column(
+                      final secondaryColumn = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SectionEyebrow(label: 'Upcoming checkup'),
+                          const SizedBox(height: AppSpacing.xs),
+                          _NextCheckupRow(
+                            checkup: nextCheckup,
+                            parentName: _selectedParent,
+                            referenceDate: _now,
+                            onTap: () => nextCheckup != null
+                                ? _openEditCheckup(nextCheckup)
+                                : _openAddCheckup(),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          PrescriptionDocumentCard(
+                            parentName: _selectedParent,
+                            pagePaths: rxPages,
+                            onViewPage: (index) => _openParentPrescriptionViewer(
+                              rxPages,
+                              initialIndex: index,
+                            ),
+                            onAddFromGallery: () =>
+                                _addPrescriptionPages(source: 'gallery'),
+                            onAddFromCamera: () =>
+                                _addPrescriptionPages(source: 'camera'),
+                            onAddPdf: () => _addPrescriptionPages(source: 'pdf'),
+                            onShowAddSheet: _showAddPrescriptionPageSheet,
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          const SectionEyebrow(label: 'Quick actions'),
+                          const SizedBox(height: AppSpacing.xs),
+                          SizedBox(
+                            height: AppSpacing.buttonHeight,
+                            child: ElevatedButton.icon(
+                              onPressed: _showAddOptionsSheet,
+                              icon: const Icon(FLucideIcons.plus, size: 18),
+                              label: const Text('Add Medicine / Checkup'),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
                             children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 3, child: summaryCard),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Column(
-                                      children: [
-                                        checkupCard,
-                                        const SizedBox(height: AppSpacing.sm),
-                                        refillCard,
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                              FButton(
+                                variant: .outline,
+                                size: .sm,
+                                onPress: _triggerTestNotification,
+                                prefix: const Icon(
+                                  FLucideIcons.bellRing,
+                                  size: 14,
+                                ),
+                                child: const Text('Test Notification'),
+                              ),
+                              FButton(
+                                variant: .outline,
+                                size: .sm,
+                                onPress: _showDataAndPdfSheet,
+                                prefix: const Icon(
+                                  FLucideIcons.fileText,
+                                  size: 14,
+                                ),
+                                child: const Text('PDF / Backup Data'),
                               ),
                             ],
-                          );
-                        }
+                          ),
+                        ],
+                      );
 
-                        return Column(
+                      if (isWide) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            summaryCard,
-                            const SizedBox(height: AppSpacing.sm),
-                            checkupCard,
-                            const SizedBox(height: AppSpacing.sm),
-                            refillCard,
+                            Expanded(flex: 11, child: primaryColumn),
+                            const SizedBox(width: AppSpacing.xl),
+                            Expanded(flex: 9, child: secondaryColumn),
                           ],
                         );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
+                      }
 
-                    // Shared Parent Prescription Card
-                    PrescriptionDocumentCard(
-                      parentName: _selectedParent,
-                      pagePaths: rxPages,
-                      onViewPage: (index) => _openParentPrescriptionViewer(
-                        rxPages,
-                        initialIndex: index,
-                      ),
-                      onAddFromGallery: () =>
-                          _addPrescriptionPages(source: 'gallery'),
-                      onAddFromCamera: () =>
-                          _addPrescriptionPages(source: 'camera'),
-                      onAddPdf: () => _addPrescriptionPages(source: 'pdf'),
-                      onShowAddSheet: _showAddPrescriptionPageSheet,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Today's Medicines
-                    DashboardSectionHeader(
-                      title: "Today's Medicines ($_selectedParent)",
-                      icon: FLucideIcons.pill,
-                      actionLabel: 'View All',
-                      onAction: () => setState(() => _navIndex = 1),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    if (todaysMedicines.isEmpty)
-                      AccessibleEmptyState(
-                        icon: FLucideIcons.pill,
-                        title:
-                            "No medicines scheduled today for $_selectedParent",
-                        subtitle:
-                            'Add Morning, Afternoon/Evening, or Night schedules with automatic refill reminders.',
-                        actionLabel: 'Add Medicine',
-                        onAction: _openAddMedicine,
-                      )
-                    else
-                      ...todaysMedicines.map((med) {
-                        final effectiveRxPages = db
-                            .getEffectivePrescriptionPaths(med)
-                            .where((p) => ImageService.instance.imageExists(p))
-                            .toList();
-                        return MedicineCard(
-                          medicine: med,
-                          referenceDate: _now,
-                          onTapDetails: () => _openMedicineDetails(med),
-                          onViewPrescription: effectiveRxPages.isEmpty
-                              ? null
-                              : () => _openPrescriptionPaths(
-                                    effectiveRxPages,
-                                    "$_selectedParent's Prescription",
-                                  ),
-                        );
-                      }),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Primary Add Action + Secondary utility actions
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final addButton = SizedBox(
-                          height: AppSpacing.buttonHeightLg,
-                          child: ElevatedButton.icon(
-                            onPressed: _showAddOptionsSheet,
-                            icon: const Icon(FLucideIcons.plus, size: 20),
-                            label: const Text('Add Medicine / Checkup'),
-                          ),
-                        );
-                        final testButton = SizedBox(
-                          height: AppSpacing.buttonHeight,
-                          child: OutlinedButton.icon(
-                            onPressed: _triggerTestNotification,
-                            icon: const Icon(FLucideIcons.bellRing, size: 18),
-                            label: const Text('Test Notification'),
-                          ),
-                        );
-                        final dataButton = SizedBox(
-                          height: AppSpacing.buttonHeight,
-                          child: OutlinedButton.icon(
-                            onPressed: _showDataAndPdfSheet,
-                            icon: const Icon(FLucideIcons.fileText, size: 18),
-                            label: const Text('PDF / Backup Data'),
-                          ),
-                        );
-
-                        if (constraints.maxWidth >= 680) {
-                          return Row(
-                            children: [
-                              Expanded(flex: 2, child: addButton),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(child: testButton),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(child: dataButton),
-                            ],
-                          );
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            addButton,
-                            const SizedBox(height: AppSpacing.xs),
-                            Row(
-                              children: [
-                                Expanded(child: testButton),
-                                const SizedBox(width: AppSpacing.xs),
-                                Expanded(child: dataButton),
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                ),
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          primaryColumn,
+                          const SizedBox(height: AppSpacing.lg),
+                          secondaryColumn,
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeroHeader() {
-    final topInset = MediaQuery.paddingOf(context).top;
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.forestGreen,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(AppSpacing.radiusHeader),
-        ),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppSpacing.maxContentWidth,
-          ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              topInset + AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.lg,
+  /// Compact, editorial top header directly on the warm off-white canvas.
+  /// Integrates greeting, date, Mom/Dad switcher, and subtle icon actions.
+  Widget _buildCompactHeader() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isInline = constraints.maxWidth >= 560;
+
+        final greetingBlock = Row(
+          children: [
+            if (constraints.maxWidth < AppSpacing.desktopBreakpoint) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  AppConstants.appLogoAsset,
+                  width: 34,
+                  height: 34,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppDateUtils.greetingForTime(_now),
+                    style: AppTypography.display,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    '${AppConstants.appName} · ${AppDateUtils.formatChipDate(_now)}',
+                    style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ],
+        );
+
+        final switcher = ParentProfileSwitcher(
+          selectedParent: _selectedParent,
+          compact: isInline,
+          onChanged: (parent) => setState(() => _selectedParent = parent),
+        );
+
+        final iconActions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _QuietHeaderIcon(
+              icon: FLucideIcons.bell,
+              tooltip: 'Send Test Notification',
+              onTap: _triggerTestNotification,
+            ),
+            const SizedBox(width: 6),
+            _QuietHeaderIcon(
+              icon: FLucideIcons.settings,
+              tooltip: 'Profile & Settings',
+              onTap: () => setState(() => _navIndex = 4),
+            ),
+          ],
+        );
+
+        if (isInline) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
-                      child: Image.asset(
-                        AppConstants.appLogoAsset,
-                        width: 38,
-                        height: 38,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppConstants.appName,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textOnDark,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          Text(
-                            'Mom & Dad Health Reminder',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textOnDarkMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _HeaderIconButton(
-                      icon: FLucideIcons.bellRing,
-                      tooltip: 'Send Test Notification',
-                      onTap: _triggerTestNotification,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    _HeaderIconButton(
-                      icon: FLucideIcons.settings,
-                      tooltip: 'Profile & Settings',
-                      onTap: () => setState(() => _navIndex = 4),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppDateUtils.greetingForTime(_now),
-                            style: const TextStyle(
-                              fontSize: 25,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textOnDark,
-                              height: 1.15,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            "Let's keep Mom and Dad healthy today.",
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textOnDarkMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.forestSurfaceElevated,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusPill,
-                        ),
-                        border: Border.all(color: AppColors.borderOnDark),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            FLucideIcons.calendar,
-                            size: 14,
-                            color: AppColors.electricLime,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            AppDateUtils.formatChipDate(_now),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textOnDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                Expanded(child: greetingBlock),
+                const SizedBox(width: AppSpacing.sm),
+                switcher,
+                const SizedBox(width: AppSpacing.xs),
+                iconActions,
               ],
             ),
-          ),
-        ),
-      ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: greetingBlock),
+                iconActions,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            switcher,
+          ],
+        );
+      },
     );
   }
 
@@ -600,10 +440,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Tab 1: Medications
   // ---------------------------------------------------------------------------
 
-  Widget _buildMedicationsTab(
-    DatabaseService db, {
-    required bool hasFloatingNav,
-  }) {
+  Widget _buildMedicationsTab(DatabaseService db) {
     final today = AppDateUtils.dateOnly(_now);
     final allMeds = db.getMedicinesForParent(_selectedParent);
     final filtered = allMeds.where((m) {
@@ -621,84 +458,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         ForestPageHeader(
           title: 'Medications',
-          subtitle: '${allMeds.length} medicines for $_selectedParent',
-          trailing: ElevatedButton.icon(
-            onPressed: _openAddMedicine,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(84, 42),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            icon: const Icon(FLucideIcons.plus, size: 17),
-            label: const Text('Add'),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xs,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxListWidth,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ParentProfileSwitcher(
-                    selectedParent: _selectedParent,
-                    onChanged: (parent) =>
-                        setState(() => _selectedParent = parent),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: ['All', 'Today', 'Ending Soon'].map((f) {
-                        final selected = _medFilter == f;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.xs),
-                          child: _FilterPillButton(
-                            label: f,
-                            selected: selected,
-                            onTap: () => setState(() => _medFilter = f),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          subtitle: '${allMeds.length} medicines · $_selectedParent',
+          trailing: FButton(
+            size: .sm,
+            onPress: _openAddMedicine,
+            prefix: const Icon(FLucideIcons.plus, size: 15),
+            child: const Text('Add'),
           ),
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
-              AppSpacing.xs,
               AppSpacing.md,
-              hasFloatingNav
-                  ? AppSpacing.floatingNavClearance
-                  : AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
             ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AppSpacing.maxListWidth,
                 ),
-                child: filtered.isEmpty
-                    ? AccessibleEmptyState(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ParentProfileSwitcher(
+                      selectedParent: _selectedParent,
+                      onChanged: (parent) =>
+                          setState(() => _selectedParent = parent),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _SegmentedFilterRow(
+                      options: const ['All', 'Today', 'Ending Soon'],
+                      selected: _medFilter,
+                      onSelect: (f) => setState(() => _medFilter = f),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (filtered.isEmpty)
+                      AccessibleEmptyState(
                         icon: FLucideIcons.pill,
                         title: 'No matching medicines for $_selectedParent',
                         subtitle:
-                            'Add a medicine with Morning, Afternoon/Evening, or Night timings.',
+                            'Add a medicine with Morning, Evening, or Night timings.',
                         actionLabel: 'Add Medicine',
                         onAction: _openAddMedicine,
                       )
-                    : Column(
+                    else
+                      GroupedListContainer(
                         children: filtered.map((med) {
                           final effectiveRxPages = db
                               .getEffectivePrescriptionPaths(med)
@@ -707,6 +513,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           return MedicineCard(
                             medicine: med,
                             referenceDate: _now,
+                            grouped: true,
                             onTapDetails: () => _openMedicineDetails(med),
                             onViewPrescription: effectiveRxPages.isEmpty
                                 ? null
@@ -717,6 +524,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           );
                         }).toList(),
                       ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -729,10 +538,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Tab 2: Doctor Checkups
   // ---------------------------------------------------------------------------
 
-  Widget _buildCheckupsTab(
-    DatabaseService db, {
-    required bool hasFloatingNav,
-  }) {
+  Widget _buildCheckupsTab(DatabaseService db) {
     final allCheckups = db.getCheckupsForParent(_selectedParent);
     final upcoming = allCheckups
         .where(
@@ -759,96 +565,74 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         ForestPageHeader(
           title: 'Doctor Checkups',
-          subtitle: '${upcoming.length} upcoming for $_selectedParent',
-          trailing: ElevatedButton.icon(
-            onPressed: _openAddCheckup,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(84, 42),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            icon: const Icon(FLucideIcons.plus, size: 17),
-            label: const Text('Add'),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xs,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxListWidth,
-              ),
-              child: ParentProfileSwitcher(
-                selectedParent: _selectedParent,
-                onChanged: (parent) => setState(() => _selectedParent = parent),
-              ),
-            ),
+          subtitle: '${upcoming.length} upcoming · $_selectedParent',
+          trailing: FButton(
+            size: .sm,
+            onPress: _openAddCheckup,
+            prefix: const Icon(FLucideIcons.plus, size: 15),
+            child: const Text('Add'),
           ),
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
-              AppSpacing.xs,
               AppSpacing.md,
-              hasFloatingNav
-                  ? AppSpacing.floatingNavClearance
-                  : AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
             ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AppSpacing.maxListWidth,
                 ),
-                child: allCheckups.isEmpty
-                    ? AccessibleEmptyState(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ParentProfileSwitcher(
+                      selectedParent: _selectedParent,
+                      onChanged: (parent) =>
+                          setState(() => _selectedParent = parent),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (allCheckups.isEmpty)
+                      AccessibleEmptyState(
                         icon: FLucideIcons.calendarDays,
                         title: 'No doctor checkups for $_selectedParent',
                         subtitle:
-                            'Add an appointment to receive reminders 3 days before, 1 day before, and on the day.',
+                            'Add an appointment for automatic 3-day, 1-day, and same-day reminders.',
                         actionLabel: 'Add Checkup',
                         onAction: _openAddCheckup,
                       )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (upcoming.isNotEmpty) ...[
-                            const DashboardSectionHeader(
-                              title: 'Upcoming Appointments',
-                              icon: FLucideIcons.calendarClock,
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            ...upcoming.map(
-                              (c) => CheckupCard(
-                                checkup: c,
-                                referenceDate: _now,
-                                onEdit: () => _openEditCheckup(c),
-                                onDelete: () => _confirmDeleteCheckup(c),
-                              ),
-                            ),
-                          ],
-                          if (past.isNotEmpty) ...[
-                            const SizedBox(height: AppSpacing.md),
-                            const DashboardSectionHeader(
-                              title: 'Past Appointments',
-                              icon: FLucideIcons.clock,
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            ...past.map(
-                              (c) => CheckupCard(
-                                checkup: c,
-                                referenceDate: _now,
-                                onEdit: () => _openEditCheckup(c),
-                                onDelete: () => _confirmDeleteCheckup(c),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                    else ...[
+                      if (upcoming.isNotEmpty) ...[
+                        const SectionEyebrow(label: 'Upcoming'),
+                        const SizedBox(height: AppSpacing.xs),
+                        ...upcoming.map(
+                          (c) => CheckupCard(
+                            checkup: c,
+                            referenceDate: _now,
+                            onEdit: () => _openEditCheckup(c),
+                            onDelete: () => _confirmDeleteCheckup(c),
+                          ),
+                        ),
+                      ],
+                      if (past.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        const SectionEyebrow(label: 'Past appointments'),
+                        const SizedBox(height: AppSpacing.xs),
+                        ...past.map(
+                          (c) => CheckupCard(
+                            checkup: c,
+                            referenceDate: _now,
+                            onEdit: () => _openEditCheckup(c),
+                            onDelete: () => _confirmDeleteCheckup(c),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -861,10 +645,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Tab 3: Reminders
   // ---------------------------------------------------------------------------
 
-  Widget _buildRemindersTab(
-    DatabaseService db, {
-    required bool hasFloatingNav,
-  }) {
+  Widget _buildRemindersTab(DatabaseService db) {
     final medicines = db.getAllMedicines();
     final checkups = db.getAllCheckups();
     final alerts = <_ReminderAlertItem>[];
@@ -956,25 +737,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ForestPageHeader(
           title: 'Medicine Reminders',
           subtitle: '${alerts.length} scheduled alerts',
-          trailing: ElevatedButton.icon(
-            onPressed: _triggerTestNotification,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(84, 42),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            icon: const Icon(FLucideIcons.bellRing, size: 16),
-            label: const Text('Test'),
+          trailing: FButton(
+            variant: .outline,
+            size: .sm,
+            onPress: _triggerTestNotification,
+            prefix: const Icon(FLucideIcons.bellRing, size: 14),
+            child: const Text('Test'),
           ),
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              hasFloatingNav
-                  ? AppSpacing.floatingNavClearance
-                  : AppSpacing.xl,
+              AppSpacing.xl,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -982,34 +759,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   maxWidth: AppSpacing.maxListWidth,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['All', 'Medicine', 'Expiry', 'Checkup'].map(
-                          (filter) {
-                            final selected = _reminderFilter == filter;
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                right: AppSpacing.xs,
-                              ),
-                              child: _FilterPillButton(
-                                label: filter,
-                                selected: selected,
-                                onTap: () =>
-                                    setState(() => _reminderFilter = filter),
-                              ),
-                            );
-                          },
-                        ).toList(),
-                      ),
+                    _SegmentedFilterRow(
+                      options: const ['All', 'Medicine', 'Expiry', 'Checkup'],
+                      selected: _reminderFilter,
+                      onSelect: (f) => setState(() => _reminderFilter = f),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    const DashboardSectionHeader(
-                      title: 'Upcoming Alerts',
-                      icon: FLucideIcons.bell,
-                    ),
+                    const SectionEyebrow(label: 'Upcoming Alerts'),
                     const SizedBox(height: AppSpacing.xs),
                     if (alerts.isEmpty)
                       const AccessibleEmptyState(
@@ -1020,49 +778,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       )
                     else ...[
                       if (todayAlerts.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: Text(
-                            'Today',
-                            style: AppTypography.label.copyWith(
-                              color: AppColors.forestGreen,
-                            ),
-                          ),
+                        GroupedListContainer(
+                          children: todayAlerts
+                              .map(
+                                (alert) => ReminderTimelineItem(
+                                  kind: alert.kind,
+                                  title: alert.title,
+                                  subtitle: alert.subtitle,
+                                  dateLabel: 'Today',
+                                  isUrgent: alert.isUrgent,
+                                  isToday: true,
+                                  onTap: alert.onTap,
+                                ),
+                              )
+                              .toList(),
                         ),
-                        ...todayAlerts.map(
-                          (alert) => ReminderTimelineItem(
-                            kind: alert.kind,
-                            title: alert.title,
-                            subtitle: alert.subtitle,
-                            dateLabel: 'Today',
-                            isUrgent: alert.isUrgent,
-                            isToday: true,
-                            onTap: alert.onTap,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: AppSpacing.md),
                       ],
                       if (upcomingAlerts.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: const Text(
-                            'Later',
-                            style: AppTypography.label,
-                          ),
-                        ),
-                        ...upcomingAlerts.map(
-                          (alert) => ReminderTimelineItem(
-                            kind: alert.kind,
-                            title: alert.title,
-                            subtitle: alert.subtitle,
-                            dateLabel: AppDateUtils.relativeReminderDate(
-                              alert.scheduledAt,
-                              fromDate: _now,
-                            ),
-                            isUrgent: alert.isUrgent,
-                            isToday: false,
-                            onTap: alert.onTap,
-                          ),
+                        const SectionEyebrow(label: 'Coming up'),
+                        const SizedBox(height: AppSpacing.xs),
+                        GroupedListContainer(
+                          children: upcomingAlerts
+                              .map(
+                                (alert) => ReminderTimelineItem(
+                                  kind: alert.kind,
+                                  title: alert.title,
+                                  subtitle: alert.subtitle,
+                                  dateLabel: AppDateUtils.relativeReminderDate(
+                                    alert.scheduledAt,
+                                    fromDate: _now,
+                                  ),
+                                  isUrgent: alert.isUrgent,
+                                  isToday: false,
+                                  onTap: alert.onTap,
+                                ),
+                              )
+                              .toList(),
                         ),
                       ],
                     ],
@@ -1077,29 +829,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 4: Profile & Settings
+  // Tab 4: Profile & Settings (Clean iOS/Linear-style grouped list)
   // ---------------------------------------------------------------------------
 
-  Widget _buildProfileTab(
-    DatabaseService db, {
-    required bool hasFloatingNav,
-  }) {
+  Widget _buildProfileTab(DatabaseService db) {
     final today = AppDateUtils.dateOnly(_now);
     return Column(
       children: [
         const ForestPageHeader(
           title: 'Profiles & Settings',
-          subtitle: 'Notifications, backups & health reports',
+          subtitle: 'Notifications, backups & offline storage',
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              hasFloatingNav
-                  ? AppSpacing.floatingNavClearance
-                  : AppSpacing.xl,
+              AppSpacing.xl,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -1107,213 +854,166 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   maxWidth: AppSpacing.maxListWidth,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ...AppConstants.parents.map((parent) {
-                      final totalMeds = db.getMedicinesForParent(parent).length;
-                      final todaysMeds = db
-                          .getScheduledMedicinesForParent(parent, date: today)
-                          .length;
-                      final totalDoses = db.getTotalDosesCount(
-                        parent,
-                        date: today,
-                      );
-                      final checkups = db
-                          .getUpcomingCheckupsForParent(parent, from: _now)
-                          .length;
-                      final hasRx =
-                          db.getParentPrescriptionPath(parent) != null;
-                      final avatarAsset = parent == AppConstants.parentMom
-                          ? AppConstants.momAvatarAsset
-                          : AppConstants.dadAvatarAsset;
+                    const SectionEyebrow(label: 'Patient profiles'),
+                    const SizedBox(height: AppSpacing.xs),
+                    GroupedListContainer(
+                      children: AppConstants.parents.map((parent) {
+                        final totalMeds = db
+                            .getMedicinesForParent(parent)
+                            .length;
+                        final todaysMeds = db
+                            .getScheduledMedicinesForParent(parent, date: today)
+                            .length;
+                        final checkups = db
+                            .getUpcomingCheckupsForParent(parent, from: _now)
+                            .length;
+                        final hasRx =
+                            db.getParentPrescriptionPath(parent) != null;
+                        final avatarAsset = parent == AppConstants.parentMom
+                            ? AppConstants.momAvatarAsset
+                            : AppConstants.dadAvatarAsset;
 
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: AppSurfaceCard(
-                          child: Row(
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.electricLime,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 26,
+                        return InkWell(
+                          onTap: () => setState(() {
+                            _selectedParent = parent;
+                            _navIndex = 0;
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: 14,
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 22,
                                   backgroundColor: AppColors.surfaceMuted,
                                   backgroundImage: AssetImage(avatarAsset),
                                 ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      parent,
-                                      style: AppTypography.title,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '$totalMeds medicines · $todaysMeds today ($totalDoses doses)',
-                                      style: AppTypography.bodyMuted,
-                                    ),
-                                    Text(
-                                      '$checkups upcoming checkups · ${hasRx ? 'Prescription saved' : 'No prescription yet'}',
-                                      style: AppTypography.bodyMuted.copyWith(
-                                        fontSize: 12.5,
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        parent,
+                                        style: AppTypography.subtitle,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              FButton(
-                                variant: .outline,
-                                size: .sm,
-                                onPress: () => setState(() {
-                                  _selectedParent = parent;
-                                  _navIndex = 0;
-                                }),
-                                child: const Text('View'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: AppSpacing.xs),
-                    AppSurfaceCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: _notificationsEnabled
-                                      ? AppColors.successBg
-                                      : AppColors.warningBg,
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: Icon(
-                                  _notificationsEnabled
-                                      ? FLucideIcons.bellRing
-                                      : FLucideIcons.bellOff,
-                                  size: 18,
-                                  color: _notificationsEnabled
-                                      ? AppColors.success
-                                      : AppColors.warning,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Notification Settings',
-                                      style: AppTypography.subtitle,
-                                    ),
-                                    Text(
-                                      _notificationsEnabled
-                                          ? 'Reminders enabled'
-                                          : 'Permission needed',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: _notificationsEnabled
-                                            ? AppColors.success
-                                            : AppColors.warning,
+                                      Text(
+                                        '$totalMeds meds · $todaysMeds today · $checkups checkups · ${hasRx ? 'Rx saved' : 'No Rx'}',
+                                        style: AppTypography.bodyMuted.copyWith(
+                                          fontSize: 12.5,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          const Text(
-                            'Offline alerts for Morning/Afternoon/Night doses, 6-day refill countdowns, and doctor checkups.',
-                            style: AppTypography.bodyMuted,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          Wrap(
-                            spacing: AppSpacing.xs,
-                            runSpacing: AppSpacing.xs,
-                            children: [
-                              FButton(
-                                onPress: _triggerTestNotification,
-                                prefix: const Icon(
-                                  FLucideIcons.bellRing,
+                                const Icon(
+                                  FLucideIcons.chevronRight,
                                   size: 16,
+                                  color: AppColors.textDisabled,
                                 ),
-                                child: const Text('Test Notification'),
-                              ),
-                              FButton(
-                                variant: .outline,
-                                onPress: () async {
-                                  await NotificationService.instance
-                                      .requestPermissions(
-                                        requestExactAlarms: true,
-                                      );
-                                  await _rescheduleOnResume();
-                                },
-                                prefix: const Icon(
-                                  FLucideIcons.shieldCheck,
-                                  size: 16,
-                                ),
-                                child: const Text('Allow Permissions'),
-                              ),
-                              FButton(
-                                variant: .outline,
-                                onPress: () async {
-                                  await _rescheduleOnResume();
-                                  _showStatusSnack(
-                                    'All active reminders refreshed.',
-                                  );
-                                },
-                                prefix: const Icon(
-                                  FLucideIcons.refreshCw,
-                                  size: 16,
-                                ),
-                                child: const Text('Refresh Reminders'),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
+                        );
+                      }).toList(),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _buildDataAndPdfCard(),
-                    const SizedBox(height: AppSpacing.sm),
-                    const AppSurfaceCard(
+                    const SizedBox(height: AppSpacing.lg),
+
+                    const SectionEyebrow(label: 'Notifications'),
+                    const SizedBox(height: AppSpacing.xs),
+                    GroupedListContainer(
+                      children: [
+                        _SettingsRow(
+                          icon: _notificationsEnabled
+                              ? FLucideIcons.bellRing
+                              : FLucideIcons.bellOff,
+                          iconColor: _notificationsEnabled
+                              ? AppColors.success
+                              : AppColors.warning,
+                          title: 'Send test notification',
+                          subtitle: _notificationsEnabled
+                              ? 'Enabled for doses, refills & checkups'
+                              : 'Permission required for reminders',
+                          onTap: _triggerTestNotification,
+                        ),
+                        _SettingsRow(
+                          icon: FLucideIcons.shieldCheck,
+                          title: 'Allow notification permissions',
+                          subtitle: 'Enable exact alarms on Android',
+                          onTap: () async {
+                            await NotificationService.instance
+                                .requestPermissions(requestExactAlarms: true);
+                            await _rescheduleOnResume();
+                          },
+                        ),
+                        _SettingsRow(
+                          icon: FLucideIcons.refreshCw,
+                          title: 'Refresh active reminders',
+                          subtitle: 'Reschedule all medicine & checkup alerts',
+                          onTap: () async {
+                            await _rescheduleOnResume();
+                            _showStatusSnack('All active reminders refreshed.');
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    const SectionEyebrow(label: 'PDF reports & backup'),
+                    const SizedBox(height: AppSpacing.xs),
+                    GroupedListContainer(
+                      children: [
+                        _SettingsRow(
+                          icon: FLucideIcons.share2,
+                          title: 'Share PDF health report',
+                          subtitle:
+                              'Send medicines, checkups & prescriptions via WhatsApp or Email',
+                          onTap: _sharePdfWithScopePrompt,
+                        ),
+                        _SettingsRow(
+                          icon: FLucideIcons.fileText,
+                          title: 'Download PDF health report',
+                          subtitle: 'Save a printable PDF report locally',
+                          onTap: _downloadPdfWithScopePrompt,
+                        ),
+                        _SettingsRow(
+                          icon: FLucideIcons.download,
+                          title: 'Download offline backup (.json)',
+                          subtitle: 'Export all records & prescriptions',
+                          onTap: _downloadBackupData,
+                        ),
+                        _SettingsRow(
+                          icon: FLucideIcons.upload,
+                          title: 'Restore backup (.json / .pdf)',
+                          subtitle: 'Import from a Tablet Alert backup or PDF',
+                          onTap: _restoreBackupData,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
                         children: [
                           Icon(
-                            FLucideIcons.info,
-                            size: 20,
-                            color: AppColors.forestGreen,
+                            FLucideIcons.shieldCheck,
+                            size: 14,
+                            color: AppColors.textSecondary,
                           ),
-                          SizedBox(width: AppSpacing.sm),
+                          SizedBox(width: 6),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Tablet Alert · Privacy & Offline Mode',
-                                  style: AppTypography.subtitle,
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  '100% offline. All medicines, checkups, and prescriptions stay securely on this device with no cloud accounts or tracking.',
-                                  style: AppTypography.bodyMuted,
-                                ),
-                              ],
+                            child: Text(
+                              'Tablet Alert is 100% offline. All records stay privately on this device with no cloud accounts or tracking.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         ],
@@ -1329,97 +1029,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildDataAndPdfCard() {
-    return AppSurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(
-                FLucideIcons.fileText,
-                size: 20,
-                color: AppColors.forestGreen,
-              ),
-              SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  'PDF Reports & Backup',
-                  style: AppTypography.subtitle,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          const Text(
-            'Export Mom & Dad\'s medicines, checkups, and prescriptions as a PDF report or offline JSON backup.',
-            style: AppTypography.bodyMuted,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              FButton(
-                onPress: _sharePdfWithScopePrompt,
-                prefix: const Icon(FLucideIcons.share2, size: 16),
-                child: const Text('Share PDF Report'),
-              ),
-              FButton(
-                variant: .outline,
-                onPress: _downloadPdfWithScopePrompt,
-                prefix: const Icon(FLucideIcons.fileText, size: 16),
-                child: const Text('Download PDF'),
-              ),
-              FButton(
-                variant: .outline,
-                onPress: _downloadBackupData,
-                prefix: const Icon(FLucideIcons.download, size: 16),
-                child: const Text('Download Backup'),
-              ),
-              FButton(
-                variant: .outline,
-                onPress: _shareBackupData,
-                prefix: const Icon(FLucideIcons.share2, size: 16),
-                child: const Text('Share Backup'),
-              ),
-              FButton(
-                variant: .outline,
-                onPress: _restoreBackupData,
-                prefix: const Icon(FLucideIcons.upload, size: 16),
-                child: const Text('Restore Backup (JSON / PDF)'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildPermissionBanner() {
-    return AppSurfaceCard(
-      backgroundColor: AppColors.warningBg,
-      borderColor: AppColors.warning.withValues(alpha: 0.45),
-      padding: const EdgeInsets.all(AppSpacing.sm),
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.warningBg,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: const Border(
+          left: BorderSide(color: AppColors.warning, width: 3.5),
+        ),
+      ),
       child: Row(
         children: [
           const Icon(
             FLucideIcons.bellOff,
-            size: 20,
+            size: 17,
             color: AppColors.warning,
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 10),
           const Expanded(
             child: Text(
               'Enable notification permission so reminders alert on time.',
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
           FButton(
             size: .sm,
             onPress: () async {
@@ -1459,9 +1099,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<List<String>> _addPrescriptionPages({
-    required String source,
-  }) async {
+  Future<List<String>> _addPrescriptionPages({required String source}) async {
     try {
       final List<String> newPaths;
       if (source == 'pdf') {
@@ -1539,26 +1177,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: AppTypography.headline,
               ),
               const SizedBox(height: AppSpacing.md),
-              _SheetOptionTile(
-                icon: FLucideIcons.image,
-                title: 'Choose from Gallery',
-                subtitle: 'Select one or more prescription photos',
-                onTap: () => Navigator.pop(ctx, 'gallery'),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.camera,
-                title: 'Take Photo with Camera',
-                subtitle: 'Capture a crisp prescription page',
-                onTap: () => Navigator.pop(ctx, 'camera'),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.fileUp,
-                title: 'Insert PDF Prescription',
-                subtitle: 'Attach an existing PDF document or report',
-                isAccentError: true,
-                onTap: () => Navigator.pop(ctx, 'pdf'),
+              GroupedListContainer(
+                children: [
+                  _SettingsRow(
+                    icon: FLucideIcons.image,
+                    title: 'Choose from Gallery',
+                    subtitle: 'Select one or more prescription photos',
+                    onTap: () => Navigator.pop(ctx, 'gallery'),
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.camera,
+                    title: 'Take Photo with Camera',
+                    subtitle: 'Capture a crisp prescription page',
+                    onTap: () => Navigator.pop(ctx, 'camera'),
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.fileUp,
+                    iconColor: AppColors.error,
+                    title: 'Insert PDF Prescription',
+                    subtitle: 'Attach an existing PDF document or report',
+                    onTap: () => Navigator.pop(ctx, 'pdf'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1572,9 +1212,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return DatabaseService.instance.getParentPrescriptionPaths(_selectedParent);
   }
 
-  void _showAddPrescriptionPageSheet() {
-    _promptAddPrescriptionPage();
-  }
+  void _showAddPrescriptionPageSheet() => _promptAddPrescriptionPage();
 
   Future<List<String>> _replacePrescriptionPageAt(int index) async {
     final source = await showModalBottomSheet<String>(
@@ -1591,26 +1229,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: AppTypography.headline,
               ),
               const SizedBox(height: AppSpacing.md),
-              _SheetOptionTile(
-                icon: FLucideIcons.image,
-                title: 'Choose from Gallery',
-                subtitle: 'Pick a replacement photo',
-                onTap: () => Navigator.pop(ctx, 'gallery'),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.camera,
-                title: 'Take Photo with Camera',
-                subtitle: 'Capture a new page photo',
-                onTap: () => Navigator.pop(ctx, 'camera'),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.fileUp,
-                title: 'Insert PDF Prescription',
-                subtitle: 'Replace with a PDF document',
-                isAccentError: true,
-                onTap: () => Navigator.pop(ctx, 'pdf'),
+              GroupedListContainer(
+                children: [
+                  _SettingsRow(
+                    icon: FLucideIcons.image,
+                    title: 'Choose from Gallery',
+                    subtitle: 'Pick a replacement photo',
+                    onTap: () => Navigator.pop(ctx, 'gallery'),
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.camera,
+                    title: 'Take Photo with Camera',
+                    subtitle: 'Capture a new page photo',
+                    onTap: () => Navigator.pop(ctx, 'camera'),
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.fileUp,
+                    iconColor: AppColors.error,
+                    title: 'Insert PDF Prescription',
+                    subtitle: 'Replace with a PDF document',
+                    onTap: () => Navigator.pop(ctx, 'pdf'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1675,49 +1315,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Download & Share Data',
-                style: AppTypography.headline,
-              ),
+              const Text('Download & Share Data', style: AppTypography.headline),
               const SizedBox(height: AppSpacing.md),
-              _SheetOptionTile(
-                icon: FLucideIcons.share2,
-                title: 'Share Health Report (PDF)',
-                subtitle: 'Send tablets, checkups & prescriptions via WhatsApp or Email',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _sharePdfWithScopePrompt();
-                },
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.fileText,
-                title: 'Download Health Report (PDF)',
-                subtitle: 'Save a printable PDF report locally',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _downloadPdfWithScopePrompt();
-                },
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.download,
-                title: 'Download Offline Backup (.json)',
-                subtitle: 'Save all medicines, checkups & prescriptions',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _downloadBackupData();
-                },
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.upload,
-                title: 'Restore from Backup (.json / .pdf)',
-                subtitle: 'Import tablets, checkups & prescriptions automatically',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _restoreBackupData();
-                },
+              GroupedListContainer(
+                children: [
+                  _SettingsRow(
+                    icon: FLucideIcons.share2,
+                    title: 'Share Health Report (PDF)',
+                    subtitle: 'Send via WhatsApp or Email',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _sharePdfWithScopePrompt();
+                    },
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.fileText,
+                    title: 'Download Health Report (PDF)',
+                    subtitle: 'Save printable PDF locally',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _downloadPdfWithScopePrompt();
+                    },
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.download,
+                    title: 'Download Offline Backup (.json)',
+                    subtitle: 'All medicines, checkups & prescriptions',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _downloadBackupData();
+                    },
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.upload,
+                    title: 'Restore from Backup (.json / .pdf)',
+                    subtitle: 'Import records automatically',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _restoreBackupData();
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -1796,14 +1434,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _shareBackupData() async {
-    try {
-      await DataTransferService.instance.shareBackup();
-    } catch (e) {
-      _showStatusSnack('Could not share backup: $e', isError: true);
-    }
-  }
-
   void _switchToPopulatedParentIfEmpty() {
     final db = DatabaseService.instance;
     final today = AppDateUtils.dateOnly(DateTime.now());
@@ -1856,8 +1486,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(fontSize: 14.5)),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
+        content: Text(message, style: const TextStyle(fontSize: 14)),
+        backgroundColor: isError ? AppColors.error : AppColors.forestGreen,
       ),
     );
   }
@@ -1916,36 +1546,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: AppTypography.headline,
               ),
               const SizedBox(height: AppSpacing.md),
-              _SheetOptionTile(
-                icon: FLucideIcons.pill,
-                title: 'Add Medicine',
-                subtitle:
-                    'Morning, Afternoon/Evening, or Night timings with 6-day refill alerts',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openAddMedicine();
-                },
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.hospital,
-                title: 'Add Doctor Checkup',
-                subtitle: '3-day, 1-day & appointment-day reminders',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openAddCheckup();
-                },
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _SheetOptionTile(
-                icon: FLucideIcons.fileUp,
-                title: 'Import PDF / Backup Data',
-                subtitle:
-                    'Restore tablets, checkups & prescriptions from a backup file',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _restoreBackupData();
-                },
+              GroupedListContainer(
+                children: [
+                  _SettingsRow(
+                    icon: FLucideIcons.pill,
+                    title: 'Add Medicine',
+                    subtitle: 'Morning, Evening, or Night timings & 6-day alerts',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openAddMedicine();
+                    },
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.hospital,
+                    title: 'Add Doctor Checkup',
+                    subtitle: '3-day, 1-day & same-day reminders',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openAddCheckup();
+                    },
+                  ),
+                  _SettingsRow(
+                    icon: FLucideIcons.fileUp,
+                    title: 'Import PDF / Backup Data',
+                    subtitle: 'Restore tablets, checkups & prescriptions',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _restoreBackupData();
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -2020,8 +1650,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({
+/// Calm, understated icon button sitting directly on the canvas.
+class _QuietHeaderIcon extends StatelessWidget {
+  const _QuietHeaderIcon({
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -2036,15 +1667,17 @@ class _HeaderIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppColors.forestSurfaceElevated,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surface,
+        shape: CircleBorder(
+          side: BorderSide(color: AppColors.border, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 19, color: AppColors.textOnDark),
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 17, color: AppColors.textPrimary),
           ),
         ),
       ),
@@ -2052,48 +1685,199 @@ class _HeaderIconButton extends StatelessWidget {
   }
 }
 
-class _FilterPillButton extends StatelessWidget {
-  const _FilterPillButton({
-    required this.label,
+/// Quiet segmented filter control matching clinical minimalism.
+class _SegmentedFilterRow extends StatelessWidget {
+  const _SegmentedFilterRow({
+    required this.options,
     required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> options;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: options.map((opt) {
+          final active = opt == selected;
+          return Expanded(
+            child: InkWell(
+              onTap: () => onSelect(opt),
+              borderRadius: BorderRadius.circular(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: active ? AppColors.surface : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: active
+                      ? const [
+                          BoxShadow(
+                            color: AppColors.shadow,
+                            blurRadius: 4,
+                            offset: Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  opt,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: active
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+/// Compact upcoming checkup row with calendar date tile on the Home screen.
+class _NextCheckupRow extends StatelessWidget {
+  const _NextCheckupRow({
+    required this.checkup,
+    required this.parentName,
+    required this.referenceDate,
     required this.onTap,
   });
 
-  final String label;
-  final bool selected;
+  final Checkup? checkup;
+  final String parentName;
+  final DateTime referenceDate;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.forestGreen : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-            border: Border.all(
-              color: selected ? AppColors.forestGreen : AppColors.border,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? AppColors.textOnDark
-                    : AppColors.textPrimary,
-              ),
-            ),
+    final c = checkup;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: c == null
+                ? Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          FLucideIcons.calendarDays,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'No checkup scheduled for $parentName',
+                          style: AppTypography.bodyMuted,
+                        ),
+                      ),
+                      const Icon(
+                        FLucideIcons.plus,
+                        size: 16,
+                        color: AppColors.forestGreen,
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.infoBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              AppDateUtils.formatDayMonth(c.appointmentDateTime)
+                                  .split(' ')
+                                  .last
+                                  .toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: AppColors.info,
+                              ),
+                            ),
+                            Text(
+                              '${c.appointmentDateTime.day}',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                height: 1.05,
+                                color: AppColors.textPrimary,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.checkupTitle,
+                              style: AppTypography.subtitle.copyWith(
+                                fontSize: 14.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${c.doctorOrHospital} · ${AppDateUtils.checkupCountdownLabel(c.appointmentDateTime, fromDate: referenceDate)}',
+                              style: AppTypography.bodyMuted.copyWith(
+                                fontSize: 12.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        FLucideIcons.chevronRight,
+                        size: 16,
+                        color: AppColors.textDisabled,
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -2101,62 +1885,57 @@ class _FilterPillButton extends StatelessWidget {
   }
 }
 
-class _SheetOptionTile extends StatelessWidget {
-  const _SheetOptionTile({
+/// Clean flat settings/action row used inside [GroupedListContainer].
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.isAccentError = false,
+    this.iconColor = AppColors.forestGreen,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool isAccentError;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return AppSurfaceCard(
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      backgroundColor: AppColors.background,
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: isAccentError ? AppColors.errorBg : AppColors.limeTint,
-              borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 13,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: iconColor),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.subtitle.copyWith(fontSize: 14.5),
+                  ),
+                  Text(
+                    subtitle,
+                    style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
+                  ),
+                ],
+              ),
             ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: isAccentError ? AppColors.error : AppColors.forestGreen,
+            const Icon(
+              FLucideIcons.chevronRight,
+              size: 16,
+              color: AppColors.textDisabled,
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTypography.subtitle),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
-                ),
-              ],
-            ),
-          ),
-          const Icon(
-            FLucideIcons.chevronRight,
-            size: 18,
-            color: AppColors.textSecondary,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
