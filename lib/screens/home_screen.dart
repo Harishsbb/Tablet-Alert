@@ -8,6 +8,7 @@ import '../design_system/components/daily_medication_summary.dart';
 import '../design_system/components/forest_page_header.dart';
 import '../design_system/components/grouped_list_container.dart';
 import '../design_system/components/parent_profile_switcher.dart';
+import '../design_system/components/patient_identity_pill.dart';
 import '../design_system/components/prescription_document_card.dart';
 import '../design_system/components/refill_countdown_card.dart';
 import '../design_system/components/reminder_timeline_item.dart';
@@ -259,6 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 onTapMedicine: _openMedicineDetails,
                                 onViewAll: () => setState(() => _navIndex = 1),
                                 onAddMedicine: _openAddMedicine,
+                                onToggleSlot: _handleToggleDoseSlot,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.md),
@@ -1656,12 +1658,57 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _openAddMedicine() {
-    Navigator.of(context).push(
-      ClinicalPageRoute<void>(
+  Future<void> _handleToggleDoseSlot(
+    Medicine medicine,
+    String slot,
+    bool nextTaken,
+  ) async {
+    final today = AppDateUtils.dateOnly(_now);
+    final label = slot == AppConstants.slotAfternoon ? 'Evening' : slot;
+    await DatabaseService.instance.setMedicineSlotTaken(
+      medicine,
+      today,
+      slot,
+      nextTaken,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            nextTaken
+                ? 'Logged ${medicine.medicineName} ($label) for ${medicine.parentName}.'
+                : 'Removed logged entry for ${medicine.medicineName} ($label).',
+            style: const TextStyle(fontSize: 13.5),
+          ),
+          backgroundColor: AppColors.forestGreen,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: AppColors.electricLime,
+            onPressed: () {
+              DatabaseService.instance.setMedicineSlotTaken(
+                medicine,
+                today,
+                slot,
+                !nextTaken,
+              );
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openAddMedicine() async {
+    final saved = await Navigator.of(context).push<bool>(
+      ClinicalPageRoute<bool>(
         builder: (_) => AddMedicineScreen(initialParent: _selectedParent),
       ),
     );
+    if (saved == true) {
+      _showStatusSnack('Medicine saved for $_selectedParent.');
+    }
   }
 
   void _openMedicineDetails(Medicine medicine) {
@@ -1672,30 +1719,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _openAddCheckup() {
-    Navigator.of(context).push(
-      ClinicalPageRoute<void>(
+  Future<void> _openAddCheckup() async {
+    final saved = await Navigator.of(context).push<bool>(
+      ClinicalPageRoute<bool>(
         builder: (_) => AddCheckupScreen(initialParent: _selectedParent),
       ),
     );
+    if (saved == true) {
+      _showStatusSnack('Checkup saved for $_selectedParent.');
+    }
   }
 
-  void _openEditCheckup(Checkup checkup) {
-    Navigator.of(context).push(
-      ClinicalPageRoute<void>(
+  Future<void> _openEditCheckup(Checkup checkup) async {
+    final saved = await Navigator.of(context).push<bool>(
+      ClinicalPageRoute<bool>(
         builder: (_) => AddCheckupScreen(
           initialParent: checkup.parentName,
           existingCheckup: checkup,
         ),
       ),
     );
+    if (saved == true) {
+      _showStatusSnack('Checkup updated for ${checkup.parentName}.');
+    }
   }
 
   Future<void> _confirmDeleteCheckup(Checkup checkup) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Checkup?', style: AppTypography.headline),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PatientIdentityPill(parentName: checkup.parentName),
+            const SizedBox(height: 10),
+            const Text('Delete Checkup?', style: AppTypography.headline),
+          ],
+        ),
         content: Text(
           'Remove "${checkup.checkupTitle}" for ${checkup.parentName}? Its appointment reminders will be cancelled.',
           style: AppTypography.body,
@@ -1718,6 +1779,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (confirmed == true) {
       await NotificationService.instance.cancelCheckupNotifications(checkup.id);
       await DatabaseService.instance.deleteCheckup(checkup.id);
+      _showStatusSnack('Deleted "${checkup.checkupTitle}".');
     }
   }
 }
@@ -1747,9 +1809,9 @@ class _QuietHeaderIcon extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(icon, size: 17, color: AppColors.textPrimary),
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 18, color: AppColors.textPrimary),
           ),
         ),
       ),

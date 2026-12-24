@@ -154,6 +154,30 @@ class _PrescriptionViewScreenState extends State<PrescriptionViewScreen> {
 
   Future<void> _handleDeletePage() async {
     if (widget.onDeletePage == null || _paths.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Page?', style: AppTypography.headline),
+        content: Text(
+          'Remove page ${_currentIndex + 1} from ${widget.title}? This cannot be undone.',
+          style: AppTypography.body,
+        ),
+        actions: [
+          FButton(
+            variant: .outline,
+            onPress: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FButton(
+            variant: .destructive,
+            onPress: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
     final updated = await widget.onDeletePage!(_currentIndex);
     if (!mounted) return;
     if (updated.isEmpty) {

@@ -2,6 +2,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/medicine.dart';
+import '../../services/database_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -15,19 +16,22 @@ class _TimelineDose {
     required this.medicine,
     required this.slot,
     required this.minutes,
+    required this.isTaken,
   });
 
   final Medicine medicine;
   final String slot;
   final int minutes;
+  final bool isTaken;
 
   String get slotLabel => slot == AppConstants.slotAfternoon ? 'Evening' : slot;
 }
 
-/// Signature Home centerpiece replacing generic 3-box tablet counts with:
-/// 1. A single restrained Forest-green **Next Dose** focal anchor.
+/// Signature Home centerpiece combining:
+/// 1. A restrained Forest-green **Next Dose** focal anchor showing logged progress.
 /// 2. An open-canvas **Today's Medication Timeline** (Morning / Evening / Night)
-///    with a vertical hairline rail, tabular times, and tappable dose rows.
+///    with unmistakable **Logged / Next / Upcoming / Not logged** status indicators
+///    and an accessible circular check toggle backed by Hive history.
 class DailyMedicationSummary extends StatelessWidget {
   const DailyMedicationSummary({
     super.key,
@@ -37,6 +41,7 @@ class DailyMedicationSummary extends StatelessWidget {
     required this.onTapMedicine,
     required this.onViewAll,
     required this.onAddMedicine,
+    this.onToggleSlot,
   });
 
   final List<Medicine> todaysMedicines;
@@ -45,20 +50,28 @@ class DailyMedicationSummary extends StatelessWidget {
   final ValueChanged<Medicine> onTapMedicine;
   final VoidCallback onViewAll;
   final VoidCallback onAddMedicine;
+  final void Function(Medicine medicine, String slot, bool nextTaken)?
+  onToggleSlot;
 
   @override
   Widget build(BuildContext context) {
     final nowMinutes = now.hour * 60 + now.minute;
+    final today = AppDateUtils.dateOnly(now);
+    final db = DatabaseService.instance;
 
     // Flatten today's medicines into chronologically sorted dose entries.
     final doses = <_TimelineDose>[];
     for (final med in todaysMedicines) {
       for (final slot in med.effectiveTimeSlots) {
+        final taken = db.isInitialized
+            ? db.isMedicineSlotTakenOnDate(med, today, slot)
+            : false;
         doses.add(
           _TimelineDose(
             medicine: med,
             slot: slot,
             minutes: med.minutesForSlot(slot),
+            isTaken: taken,
           ),
         );
       }
@@ -69,9 +82,15 @@ class DailyMedicationSummary extends StatelessWidget {
       return a.medicine.medicineName.compareTo(b.medicine.medicineName);
     });
 
+    final loggedCount = doses.where((d) => d.isTaken).length;
+
+    // Prioritize the soonest unlogged dose; fall back to the first unlogged.
     final nextDose = doses.cast<_TimelineDose?>().firstWhere(
-      (d) => d != null && d.minutes >= nowMinutes,
-      orElse: () => doses.isNotEmpty ? doses.first : null,
+      (d) => d != null && !d.isTaken && d.minutes >= nowMinutes,
+      orElse: () => doses.cast<_TimelineDose?>().firstWhere(
+        (d) => d != null && !d.isTaken,
+        orElse: () => doses.isNotEmpty ? doses.first : null,
+      ),
     );
 
     final slotCounts = <String, int>{
@@ -82,11 +101,10 @@ class DailyMedicationSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Single dark Forest-green focal card on the entire Home screen
         _NextDoseFocalCard(
           nextDose: nextDose,
-          totalMedicines: todaysMedicines.length,
-          totalDoses: totalDosesCount,
+          loggedCount: loggedCount,
+          totalDoses: doses.length,
           slotCounts: slotCounts,
           onTap: nextDose != null
               ? () => onTapMedicine(nextDose.medicine)
@@ -94,7 +112,7 @@ class DailyMedicationSummary extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // Open-canvas Care Timeline (NOT wrapped in another white card!)
+        // Open-canvas Care Timeline header
         Row(
           children: [
             const Expanded(
@@ -185,15 +203,22 @@ class DailyMedicationSummary extends StatelessWidget {
             children: List.generate(doses.length, (i) {
               final dose = doses[i];
               final isLast = i == doses.length - 1;
-              final isNext = identical(dose, nextDose) && dose.minutes >= nowMinutes;
-              final isPast = dose.minutes < nowMinutes;
+              final isNext = identical(dose, nextDose) && !dose.isTaken;
+              final isPastUnlogged = !dose.isTaken && dose.minutes < nowMinutes;
 
               return _TimelineRow(
                 dose: dose,
                 isNext: isNext,
-                isPast: isPast,
+                isPastUnlogged: isPastUnlogged,
                 isLast: isLast,
                 onTap: () => onTapMedicine(dose.medicine),
+                onToggle: onToggleSlot == null
+                    ? null
+                    : () => onToggleSlot!(
+                        dose.medicine,
+                        dose.slot,
+                        !dose.isTaken,
+                      ),
               );
             }),
           ),
@@ -205,14 +230,14 @@ class DailyMedicationSummary extends StatelessWidget {
 class _NextDoseFocalCard extends StatelessWidget {
   const _NextDoseFocalCard({
     required this.nextDose,
-    required this.totalMedicines,
+    required this.loggedCount,
     required this.totalDoses,
     required this.slotCounts,
     required this.onTap,
   });
 
   final _TimelineDose? nextDose;
-  final int totalMedicines;
+  final int loggedCount;
   final int totalDoses;
   final Map<String, int> slotCounts;
   final VoidCallback onTap;
@@ -220,11 +245,14 @@ class _NextDoseFocalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dose = nextDose;
+    final allLogged = totalDoses > 0 && loggedCount >= totalDoses;
 
     return Semantics(
       button: true,
       label: dose == null
           ? 'No medications scheduled today. Tap to add a medicine.'
+          : allLogged
+          ? 'All $totalDoses doses logged today.'
           : 'Next dose: ${dose.medicine.medicineName}, ${dose.medicine.dosage}, at ${AppDateUtils.formatMinutes(dose.minutes)}',
       child: PressScale(
         child: Material(
@@ -232,156 +260,169 @@ class _NextDoseFocalCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.electricLime,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusPill,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: allLogged
+                                ? AppColors.softLime
+                                : AppColors.electricLime,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusPill,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                allLogged
+                                    ? FLucideIcons.check
+                                    : FLucideIcons.clock,
+                                size: 11.5,
+                                color: AppColors.textOnLime,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  dose == null
+                                      ? 'CARE PLAN'
+                                      : (allLogged
+                                            ? 'ALL LOGGED TODAY'
+                                            : 'NEXT · ${AppDateUtils.formatMinutes(dose.minutes)}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                    color: AppColors.textOnLime,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedCounter(
+                        value: loggedCount,
+                        builder: (context, count) => Text(
+                          totalDoses == 0
+                              ? '0 doses'
+                              : '$count/$totalDoses logged',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textOnDarkMuted,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              FLucideIcons.clock,
-                              size: 11.5,
-                              color: AppColors.textOnLime,
+                            Text(
+                              dose == null
+                                  ? 'Ready for today’s schedule'
+                                  : (allLogged
+                                        ? 'Today’s doses recorded'
+                                        : dose.medicine.medicineName),
+                              style: const TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textOnDark,
+                                letterSpacing: -0.4,
+                                height: 1.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                dose == null
-                                    ? 'CARE PLAN'
-                                    : 'NEXT · ${AppDateUtils.formatMinutes(dose.minutes)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.4,
-                                  color: AppColors.textOnLime,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
+                            const SizedBox(height: 3),
+                            Text(
+                              dose == null
+                                  ? 'Add medicines to start daily reminders'
+                                  : (allLogged
+                                        ? 'Tap any timeline item to review or undo'
+                                        : '${dose.medicine.dosage} · ${dose.slotLabel}'),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: AppColors.textOnDarkMuted,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedCounter(
-                      value: totalDoses,
-                      builder: (context, count) => Text(
-                        '$count ${count == 1 ? 'dose' : 'doses'} today',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textOnDarkMuted,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.forestSurfaceElevated,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          FLucideIcons.arrowRight,
+                          size: 16,
+                          color: AppColors.electricLime,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            dose == null
-                                ? 'Ready for today’s schedule'
-                                : dose.medicine.medicineName,
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textOnDark,
-                              letterSpacing: -0.4,
-                              height: 1.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            dose == null
-                                ? 'Add medicines to start daily reminders'
-                                : '${dose.medicine.dosage} · ${dose.slotLabel}',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: AppColors.textOnDarkMuted,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.borderOnDark,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      _InlineSlotStat(
+                        icon: FLucideIcons.sunrise,
+                        label: 'Morning',
+                        count: slotCounts[AppConstants.slotMorning] ?? 0,
                       ),
-                    ),
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.forestSurfaceElevated,
-                        borderRadius: BorderRadius.circular(10),
+                      const _InlineDivider(),
+                      _InlineSlotStat(
+                        icon: FLucideIcons.sun,
+                        label: 'Evening',
+                        count: slotCounts[AppConstants.slotAfternoon] ?? 0,
                       ),
-                      child: const Icon(
-                        FLucideIcons.arrowRight,
-                        size: 16,
-                        color: AppColors.electricLime,
+                      const _InlineDivider(),
+                      _InlineSlotStat(
+                        icon: FLucideIcons.moon,
+                        label: 'Night',
+                        count: slotCounts[AppConstants.slotNight] ?? 0,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: AppColors.borderOnDark,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                // Quiet inline slot rhythm strip (Morning · Evening · Night)
-                Row(
-                  children: [
-                    _InlineSlotStat(
-                      icon: FLucideIcons.sunrise,
-                      label: 'Morning',
-                      count: slotCounts[AppConstants.slotMorning] ?? 0,
-                    ),
-                    const _InlineDivider(),
-                    _InlineSlotStat(
-                      icon: FLucideIcons.sun,
-                      label: 'Evening',
-                      count: slotCounts[AppConstants.slotAfternoon] ?? 0,
-                    ),
-                    const _InlineDivider(),
-                    _InlineSlotStat(
-                      icon: FLucideIcons.moon,
-                      label: 'Night',
-                      count: slotCounts[AppConstants.slotNight] ?? 0,
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -447,25 +488,61 @@ class _TimelineRow extends StatelessWidget {
   const _TimelineRow({
     required this.dose,
     required this.isNext,
-    required this.isPast,
+    required this.isPastUnlogged,
     required this.isLast,
     required this.onTap,
+    this.onToggle,
   });
 
   final _TimelineDose dose;
   final bool isNext;
-  final bool isPast;
+  final bool isPastUnlogged;
   final bool isLast;
   final VoidCallback onTap;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final dotColor = isNext
-        ? AppColors.electricLime
-        : (isPast ? AppColors.forestGreen : AppColors.surface);
-    final dotBorderColor = isNext
-        ? AppColors.forestGreen
-        : (isPast ? AppColors.forestGreen : AppColors.borderStrong);
+    final taken = dose.isTaken;
+    final dur = AppMotion.duration(context, AppMotion.fast);
+
+    final Color dotColor;
+    final Color dotBorderColor;
+    if (taken) {
+      dotColor = AppColors.success;
+      dotBorderColor = AppColors.success;
+    } else if (isNext) {
+      dotColor = AppColors.electricLime;
+      dotBorderColor = AppColors.forestGreen;
+    } else if (isPastUnlogged) {
+      dotColor = AppColors.warningBg;
+      dotBorderColor = AppColors.warning;
+    } else {
+      dotColor = AppColors.surface;
+      dotBorderColor = AppColors.borderStrong;
+    }
+
+    final statusLabel = taken
+        ? 'Logged'
+        : (isNext
+              ? 'Next'
+              : (isPastUnlogged ? 'Not logged' : 'Scheduled'));
+
+    final statusFg = taken
+        ? AppColors.success
+        : (isNext
+              ? AppColors.forestGreen
+              : (isPastUnlogged
+                    ? AppColors.warning
+                    : AppColors.textSecondary));
+
+    final statusBg = taken
+        ? AppColors.successBg
+        : (isNext
+              ? AppColors.limeTint
+              : (isPastUnlogged
+                    ? AppColors.warningBg
+                    : Colors.transparent));
 
     return IntrinsicHeight(
       child: Row(
@@ -475,15 +552,17 @@ class _TimelineRow extends StatelessWidget {
           SizedBox(
             width: 66,
             child: Padding(
-              padding: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.only(top: 14),
               child: Text(
                 AppDateUtils.formatMinutes(dose.minutes),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isNext ? FontWeight.w800 : FontWeight.w600,
-                  color: isNext
-                      ? AppColors.forestGreen
-                      : AppColors.textSecondary,
+                  color: taken
+                      ? AppColors.textDisabled
+                      : (isNext
+                            ? AppColors.forestGreen
+                            : AppColors.textSecondary),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -494,10 +573,12 @@ class _TimelineRow extends StatelessWidget {
             width: 22,
             child: Column(
               children: [
-                const SizedBox(height: 14),
-                Container(
-                  width: isNext ? 12 : 9,
-                  height: isNext ? 12 : 9,
+                const SizedBox(height: 16),
+                AnimatedContainer(
+                  duration: dur,
+                  curve: AppMotion.easeStandard,
+                  width: isNext || taken ? 12 : 9,
+                  height: isNext || taken ? 12 : 9,
                   decoration: BoxDecoration(
                     color: dotColor,
                     shape: BoxShape.circle,
@@ -506,6 +587,13 @@ class _TimelineRow extends StatelessWidget {
                       width: isNext ? 2 : 1.5,
                     ),
                   ),
+                  child: taken
+                      ? const Icon(
+                          FLucideIcons.check,
+                          size: 7.5,
+                          color: AppColors.textOnDark,
+                        )
+                      : null,
                 ),
                 if (!isLast)
                   Expanded(
@@ -517,83 +605,134 @@ class _TimelineRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          // Open-canvas tappable row (hairline bottom separator only!)
+          const SizedBox(width: 6),
+          // Tappable content row + accessible circular toggle
           Expanded(
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 10,
-                ),
-                margin: const EdgeInsets.only(bottom: 4),
-                decoration: BoxDecoration(
-                  color: isNext ? AppColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: isNext
-                      ? Border.all(color: AppColors.borderStrong, width: 1)
-                      : null,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            dose.medicine.medicineName,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: isNext
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: isPast
-                                  ? AppColors.textSecondary
-                                  : AppColors.textPrimary,
+            child: AnimatedContainer(
+              duration: dur,
+              curve: AppMotion.easeStandard,
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: isNext ? AppColors.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                border: isNext
+                    ? Border.all(color: AppColors.borderStrong, width: 1)
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: onTap,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              dose.medicine.medicineName,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: isNext
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                decoration: taken
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                color: taken
+                                    ? AppColors.textSecondary
+                                    : AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            '${dose.medicine.dosage} · ${dose.slotLabel}',
-                            style: AppTypography.bodyMuted.copyWith(
-                              fontSize: 12.5,
+                            const SizedBox(height: 2),
+                            Wrap(
+                              spacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '${dose.medicine.dosage} · ${dose.slotLabel}',
+                                  style: AppTypography.bodyMuted.copyWith(
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusBg,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    statusLabel,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: statusFg,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                    if (isNext)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.limeTint,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Next',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.forestGreen,
+                  ),
+                  if (onToggle != null)
+                    Semantics(
+                      button: true,
+                      toggled: taken,
+                      label: taken
+                          ? 'Undo logged dose for ${dose.medicine.medicineName} ${dose.slotLabel}'
+                          : 'Log dose for ${dose.medicine.medicineName} ${dose.slotLabel}',
+                      child: InkWell(
+                        onTap: onToggle,
+                        borderRadius: BorderRadius.circular(99),
+                        child: SizedBox(
+                          width: AppSpacing.minTouchTarget,
+                          height: AppSpacing.minTouchTarget,
+                          child: Center(
+                            child: AnimatedContainer(
+                              duration: dur,
+                              curve: AppMotion.easeStandard,
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: taken
+                                    ? AppColors.forestGreen
+                                    : AppColors.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: taken
+                                      ? AppColors.forestGreen
+                                      : (isNext
+                                            ? AppColors.forestGreen
+                                            : AppColors.borderStrong),
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: AnimatedScale(
+                                scale: taken ? 1.0 : 0.0,
+                                duration: dur,
+                                curve: AppMotion.easeStandard,
+                                child: const Icon(
+                                  FLucideIcons.check,
+                                  size: 13,
+                                  color: AppColors.electricLime,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      )
-                    else
-                      const Icon(
-                        FLucideIcons.chevronRight,
-                        size: 15,
-                        color: AppColors.textDisabled,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),

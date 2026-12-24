@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_system/components/app_surface_card.dart';
 import '../design_system/components/medication_time_indicator.dart';
+import '../design_system/components/patient_identity_pill.dart';
 import '../design_system/motion/app_motion.dart';
 import '../models/medicine.dart';
 import '../services/database_service.dart';
@@ -146,10 +147,21 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                     medicine.medicineName,
                                     style: AppTypography.headline,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${medicine.parentName} · ${medicine.dosage}',
-                                    style: AppTypography.bodyMuted,
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      PatientIdentityPill(
+                                        parentName: medicine.parentName,
+                                      ),
+                                      Text(
+                                        medicine.dosage,
+                                        style: AppTypography.bodyMuted,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -475,7 +487,15 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Medicine?', style: AppTypography.headline),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PatientIdentityPill(parentName: medicine.parentName),
+            const SizedBox(height: 10),
+            const Text('Delete Medicine?', style: AppTypography.headline),
+          ],
+        ),
         content: Text(
           'Remove "${medicine.medicineName}" for ${medicine.parentName}? Scheduled reminders will also be cancelled.',
           style: AppTypography.body,

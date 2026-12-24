@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../design_system/components/app_surface_card.dart';
 import '../design_system/components/medication_time_indicator.dart';
 import '../design_system/components/parent_profile_switcher.dart';
+import '../design_system/motion/app_motion.dart';
 import '../models/medicine.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
@@ -568,7 +569,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
               size: .sm,
               onPress: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  ClinicalPageRoute<void>(
                     builder: (_) => PrescriptionViewScreen(
                       imagePaths: parentRxPaths,
                       title: "$_selectedParent's Prescription",
