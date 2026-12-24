@@ -104,14 +104,14 @@ void main() {
       expect(find.text('Mark Taken'), findsNothing);
 
       // Switch to Medications tab and verify clean layout without clipping or Mark Taken.
-      await tester.tap(find.text('Medications'));
+      await tester.tap(find.bySemanticsLabel('Medications'));
       await tester.pumpAndSettle();
       expect(find.text('DILNIP 20MG'), findsOneWidget);
       expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
       expect(find.text('Mark Taken'), findsNothing);
 
       // Switch back to Home, test Mom → Dad → Mom → Dad rapid switching!
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.bySemanticsLabel('Home'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dad'));
       await tester.pump(const Duration(milliseconds: 60));
@@ -135,7 +135,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Reminders tab and verify Medicine Reminders view renders.
-      await tester.tap(find.text('Reminders'));
+      await tester.tap(find.bySemanticsLabel('Reminders'));
       await tester.pumpAndSettle();
       expect(find.text('Medicine Reminders'), findsOneWidget);
       expect(find.text('UPCOMING ALERTS'), findsOneWidget);

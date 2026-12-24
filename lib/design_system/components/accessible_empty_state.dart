@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,14 +7,15 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'app_surface_card.dart';
 
-/// Clean, accessible empty-state card with an icon, headline, explanation,
-/// and optional primary action button.
+/// Clean, editorial empty-state card featuring optional custom SVG artwork
+/// (falls back to a crisp Lucide icon when no illustration is provided).
 class AccessibleEmptyState extends StatelessWidget {
   const AccessibleEmptyState({
     super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.illustrationAsset,
     this.actionLabel,
     this.onAction,
   });
@@ -21,6 +23,7 @@ class AccessibleEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final String? illustrationAsset;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -34,18 +37,28 @@ class AccessibleEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: AppColors.limeTint,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: Border.all(
-                color: AppColors.electricLime.withValues(alpha: 0.4),
+          if (illustrationAsset != null)
+            ExcludeSemantics(
+              child: SvgPicture.asset(
+                illustrationAsset!,
+                width: 118,
+                height: 98,
+                fit: BoxFit.contain,
               ),
+            )
+          else
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: AppColors.limeTint,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                border: Border.all(
+                  color: AppColors.electricLime.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Icon(icon, size: 24, color: AppColors.forestGreen),
             ),
-            child: Icon(icon, size: 24, color: AppColors.forestGreen),
-          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             title,

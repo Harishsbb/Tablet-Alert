@@ -7,6 +7,7 @@ import '../design_system/components/accessible_empty_state.dart';
 import '../design_system/components/daily_medication_summary.dart';
 import '../design_system/components/forest_page_header.dart';
 import '../design_system/components/grouped_list_container.dart';
+import '../design_system/components/organic_patterns.dart';
 import '../design_system/components/parent_profile_switcher.dart';
 import '../design_system/components/patient_identity_pill.dart';
 import '../design_system/components/prescription_document_card.dart';
@@ -173,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
         return Scaffold(
           backgroundColor: AppColors.background,
+          extendBody: true,
           body: content,
           bottomNavigationBar: FloatingBottomNavBar(
             selectedIndex: _navIndex,
@@ -213,32 +215,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         .where((p) => ImageService.instance.imageExists(p))
         .toList();
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppSpacing.maxContentWidth,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                0,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 92),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildCompactHeader(),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildCompactHeader(),
-                  const SizedBox(height: AppSpacing.md),
-
-                  if (!_notificationsEnabled) ...[
-                    _buildPermissionBanner(),
-                    const SizedBox(height: AppSpacing.sm),
-                  ],
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!_notificationsEnabled) ...[
+                      _buildPermissionBanner(),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
 
                   // Coordinated atomic patient transition for ALL dashboard data
                   PatientContentTransition(
@@ -391,110 +392,166 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  /// Compact, editorial top header directly on the warm off-white canvas.
-  /// Integrates greeting, date, Mom/Dad switcher, and subtle icon actions.
+  /// Signature Organic Clinical Minimalism header: Forest Green canvas with
+  /// subtle geometric capsule SVG artwork, compact greeting, and prominent
+  /// animated Mom/Dad patient switcher.
   Widget _buildCompactHeader() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isInline = constraints.maxWidth >= 560;
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.forestGreen,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(AppSpacing.radiusHeader),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const Positioned(
+            right: -18,
+            top: -12,
+            child: OrganicCornerPattern(
+              assetPath: AppSvgAssets.patternDark,
+              width: 240,
+              opacity: 0.95,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              topInset + AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.lg,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isInline = constraints.maxWidth >= 580;
 
-        final greetingBlock = Row(
-          children: [
-            if (constraints.maxWidth < AppSpacing.desktopBreakpoint) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: Image.asset(
-                  AppConstants.appLogoAsset,
-                  width: 34,
-                  height: 34,
-                  fit: BoxFit.cover,
+                    final greetingBlock = Row(
+                      children: [
+                        if (constraints.maxWidth <
+                            AppSpacing.desktopBreakpoint) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              AppConstants.appLogoAsset,
+                              width: 36,
+                              height: 36,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppDateUtils.greetingForTime(_now),
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textOnDark,
+                                  letterSpacing: -0.4,
+                                  height: 1.18,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              PatientContentTransition(
+                                patientKey: 'subtitle_$_selectedParent',
+                                offsetY: 3,
+                                child: Text(
+                                  "$_selectedParent's care plan · ${AppDateUtils.formatChipDate(_now)}",
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textOnDarkMuted,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+
+                    final switcher = ParentProfileSwitcher(
+                      selectedParent: _selectedParent,
+                      compact: isInline,
+                      darkSurface: true,
+                      onChanged: (parent) =>
+                          setState(() => _selectedParent = parent),
+                    );
+
+                    final iconActions = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _QuietHeaderIcon(
+                          icon: FLucideIcons.bell,
+                          tooltip: 'Send Test Notification',
+                          darkSurface: true,
+                          onTap: _triggerTestNotification,
+                        ),
+                        const SizedBox(width: 6),
+                        _QuietHeaderIcon(
+                          icon: FLucideIcons.settings,
+                          tooltip: 'Profile & Settings',
+                          darkSurface: true,
+                          onTap: () => setState(() => _navIndex = 4),
+                        ),
+                      ],
+                    );
+
+                    if (isInline) {
+                      return Row(
+                        children: [
+                          Expanded(child: greetingBlock),
+                          const SizedBox(width: AppSpacing.sm),
+                          switcher,
+                          const SizedBox(width: AppSpacing.xs),
+                          iconActions,
+                        ],
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: greetingBlock),
+                            iconActions,
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        switcher,
+                      ],
+                    );
+                  },
                 ),
               ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppDateUtils.greetingForTime(_now),
-                    style: AppTypography.display,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  PatientContentTransition(
-                    patientKey: 'subtitle_$_selectedParent',
-                    offsetY: 3,
-                    child: Text(
-                      "$_selectedParent's care plan · ${AppDateUtils.formatChipDate(_now)}",
-                      style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ],
-        );
-
-        final switcher = ParentProfileSwitcher(
-          selectedParent: _selectedParent,
-          compact: isInline,
-          onChanged: (parent) => setState(() => _selectedParent = parent),
-        );
-
-        final iconActions = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _QuietHeaderIcon(
-              icon: FLucideIcons.bell,
-              tooltip: 'Send Test Notification',
-              onTap: _triggerTestNotification,
-            ),
-            const SizedBox(width: 6),
-            _QuietHeaderIcon(
-              icon: FLucideIcons.settings,
-              tooltip: 'Profile & Settings',
-              onTap: () => setState(() => _navIndex = 4),
-            ),
-          ],
-        );
-
-        if (isInline) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Row(
-              children: [
-                Expanded(child: greetingBlock),
-                const SizedBox(width: AppSpacing.sm),
-                switcher,
-                const SizedBox(width: AppSpacing.xs),
-                iconActions,
-              ],
-            ),
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: greetingBlock),
-                iconActions,
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            switcher,
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
   }
 
@@ -534,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              AppSpacing.xl,
+              92,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -561,6 +618,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       child: filtered.isEmpty
                           ? AccessibleEmptyState(
                               icon: FLucideIcons.pill,
+                              illustrationAsset: AppSvgAssets.emptyMeds,
                               title: 'No matching medicines for $_selectedParent',
                               subtitle:
                                   'Add a medicine with Morning, Evening, or Night timings.',
@@ -645,7 +703,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              AppSpacing.xl,
+              92,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -666,6 +724,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       child: allCheckups.isEmpty
                           ? AccessibleEmptyState(
                               icon: FLucideIcons.calendarDays,
+                              illustrationAsset: AppSvgAssets.emptyCheckups,
                               title: 'No doctor checkups for $_selectedParent',
                               subtitle:
                                   'Add an appointment for automatic 3-day, 1-day, and same-day reminders.',
@@ -825,7 +884,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              AppSpacing.xl,
+              92,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -846,6 +905,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (alerts.isEmpty)
                       const AccessibleEmptyState(
                         icon: FLucideIcons.bellOff,
+                        illustrationAsset: AppSvgAssets.emptyReminders,
                         title: 'No upcoming alerts',
                         subtitle:
                             'Add medicines or doctor checkups, or tap "Test" above to verify notifications.',
@@ -920,7 +980,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              AppSpacing.xl,
+              92,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -1784,26 +1844,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-/// Calm, understated icon button sitting directly on the canvas.
+/// Calm, understated icon button supporting both dark Forest-green headers
+/// and light canvas surfaces.
 class _QuietHeaderIcon extends StatelessWidget {
   const _QuietHeaderIcon({
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.darkSurface = false,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final bool darkSurface;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppColors.surface,
+        color: darkSurface
+            ? AppColors.forestSurfaceElevated
+            : AppColors.surface,
         shape: CircleBorder(
-          side: BorderSide(color: AppColors.border, width: 1),
+          side: BorderSide(
+            color: darkSurface ? AppColors.borderOnDark : AppColors.border,
+            width: 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1811,7 +1879,13 @@ class _QuietHeaderIcon extends StatelessWidget {
           child: SizedBox(
             width: 44,
             height: 44,
-            child: Icon(icon, size: 18, color: AppColors.textPrimary),
+            child: Icon(
+              icon,
+              size: 18,
+              color: darkSurface
+                  ? AppColors.textOnDark
+                  : AppColors.textPrimary,
+            ),
           ),
         ),
       ),
@@ -1819,7 +1893,8 @@ class _QuietHeaderIcon extends StatelessWidget {
   }
 }
 
-/// Quiet segmented filter control matching clinical minimalism.
+/// Outlined pill category filters inspired by the Organic Clinical Minimalism
+/// reference UI.
 class _SegmentedFilterRow extends StatelessWidget {
   const _SegmentedFilterRow({
     required this.options,
@@ -1833,46 +1908,52 @@ class _SegmentedFilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(10),
-      ),
+    final dur = AppMotion.duration(context, AppMotion.fast);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       child: Row(
         children: options.map((opt) {
           final active = opt == selected;
-          return Expanded(
-            child: InkWell(
-              onTap: () => onSelect(opt),
-              borderRadius: BorderRadius.circular(8),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: active ? AppColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: active
-                      ? const [
-                          BoxShadow(
-                            color: AppColors.shadow,
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  opt,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: Semantics(
+              button: true,
+              selected: active,
+              label: opt,
+              child: InkWell(
+                onTap: () => onSelect(opt),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                child: AnimatedContainer(
+                  duration: dur,
+                  curve: AppMotion.easeStandard,
+                  constraints: const BoxConstraints(minHeight: 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.forestGreen : AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                    border: Border.all(
+                      color: active
+                          ? AppColors.forestGreen
+                          : AppColors.borderStrong,
+                      width: 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: dur,
+                      curve: AppMotion.easeStandard,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active
+                            ? AppColors.textOnDark
+                            : AppColors.textPrimary,
+                      ),
+                      child: Text(opt, maxLines: 1),
+                    ),
                   ),
                 ),
               ),

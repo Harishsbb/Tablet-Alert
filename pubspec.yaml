@@ -50,6 +50,7 @@ dependencies:
   archive: ^4.0.9
   forui: ^0.28.1
   material_ui: ^1.14.0
+  flutter_svg: ^2.6.0
 
 # Workaround: image 4.11.0 uses ZLibDecoder.decodeLazy from archive >=4.1.0
 # while pdf 3.12.0 caps archive <4.1.0. Pin image <4.8.0 for archive 4.0.9.
@@ -80,6 +81,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/patterns/
+    - assets/illustrations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

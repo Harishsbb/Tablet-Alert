@@ -9,6 +9,7 @@ import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
 import '../../utils/date_utils.dart';
 import '../motion/app_motion.dart';
+import 'organic_patterns.dart';
 
 /// A single scheduled dose entry rendered inside Today's Medication Timeline.
 class _TimelineDose {
@@ -261,9 +262,19 @@ class _NextDoseFocalCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
+            child: Stack(
+              children: [
+                const Positioned(
+                  right: -20,
+                  top: -18,
+                  child: OrganicCornerPattern(
+                    assetPath: AppSvgAssets.patternLime,
+                    width: 210,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -375,19 +386,26 @@ class _NextDoseFocalCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: AppColors.forestSurfaceElevated,
-                          borderRadius: BorderRadius.circular(10),
+                      if (totalDoses > 0)
+                        DoseProgressRing(
+                          logged: loggedCount,
+                          total: totalDoses,
+                          size: 50,
+                        )
+                      else
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AppColors.forestSurfaceElevated,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            FLucideIcons.arrowRight,
+                            size: 16,
+                            color: AppColors.electricLime,
+                          ),
                         ),
-                        child: const Icon(
-                          FLucideIcons.arrowRight,
-                          size: 16,
-                          color: AppColors.electricLime,
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -420,6 +438,8 @@ class _NextDoseFocalCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+              ],
             ),
           ),
         ),

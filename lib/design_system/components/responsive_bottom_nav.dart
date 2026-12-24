@@ -8,7 +8,7 @@ import '../../theme/app_spacing.dart';
 import '../../utils/constants.dart';
 import '../motion/app_motion.dart';
 
-/// Destination descriptor shared by mobile bottom bar and tablet/web side rail.
+/// Destination descriptor shared by mobile floating pill bar and side rail.
 class AppNavItem {
   const AppNavItem({
     required this.label,
@@ -30,8 +30,10 @@ const List<AppNavItem> kPrimaryNavItems = [
   AppNavItem(label: 'Profile', icon: FLucideIcons.user),
 ];
 
-/// Light, refined bottom navigation bar with a smooth sliding Electric Lime
-/// top indicator bar, gentle icon scale transition, and crisp hairline border.
+/// Distinctive deep-green floating bottom navigation pill inspired by the
+/// Organic Clinical Minimalism reference: muted white inactive icons, sleek
+/// Electric Lime active indicator, smooth sliding pill transition, and compact
+/// height so content stays spacious.
 class FloatingBottomNavBar extends StatelessWidget {
   const FloatingBottomNavBar({
     super.key,
@@ -55,117 +57,115 @@ class FloatingBottomNavBar extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final dur = AppMotion.duration(context, AppMotion.normal);
     final count = items.length;
-    final alignmentX = count <= 1 ? 0.0 : -1.0 + (2.0 * selectedIndex / (count - 1));
+    final alignmentX = count <= 1
+        ? 0.0
+        : -1.0 + (2.0 * selectedIndex / (count - 1));
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border, width: 1),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          6,
+          AppSpacing.md,
+          bottomInset > 0 ? 4 : 12,
         ),
-      ),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: SizedBox(
-        height: 62,
-        child: Stack(
-          children: [
-            // Smooth sliding Electric Lime top indicator bar
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: AnimatedAlign(
-                duration: dur,
-                curve: AppMotion.easeStandard,
-                alignment: Alignment(alignmentX, 0),
-                child: FractionallySizedBox(
-                  widthFactor: 1 / count,
-                  child: Center(
-                    child: Container(
-                      height: 2.5,
-                      width: 24,
-                      decoration: BoxDecoration(
-                        color: AppColors.electricLime,
-                        borderRadius: BorderRadius.circular(99),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              height: 60,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.forestGreen,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: AppColors.borderOnDark,
+                  width: 1,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x241D3028),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  // Smooth sliding active rounded pill behind active destination
+                  AnimatedAlign(
+                    duration: dur,
+                    curve: AppMotion.easeStandard,
+                    alignment: Alignment(alignmentX, 0),
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / count,
+                      heightFactor: 1.0,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.forestSurfaceElevated,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            Row(
-              children: List.generate(items.length, (index) {
-                final item = items[index];
-                final active = index == selectedIndex;
+                  Row(
+                    children: List.generate(items.length, (index) {
+                      final item = items[index];
+                      final active = index == selectedIndex;
 
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    label: item.label,
-                    child: InkWell(
-                      onTap: () => _handleTap(index),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox(height: 4),
-                          AnimatedScale(
-                            scale: active ? 1.06 : 1.0,
-                            duration: dur,
-                            curve: AppMotion.easeStandard,
-                            child: Stack(
-                              clipBehavior: Clip.none,
+                      return Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: active,
+                          label: item.label,
+                          child: Tooltip(
+                            message: item.label,
+                            child: InkWell(
+                            onTap: () => _handleTap(index),
+                            borderRadius: BorderRadius.circular(22),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  item.icon,
-                                  size: 20,
-                                  color: active
-                                      ? AppColors.forestGreen
-                                      : AppColors.textDisabled,
-                                ),
-                                if (item.badgeCount > 0)
-                                  Positioned(
-                                    right: -5,
-                                    top: -3,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.error,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
+                                AnimatedScale(
+                                  scale: active ? 1.08 : 1.0,
+                                  duration: dur,
+                                  curve: AppMotion.easeStandard,
+                                  child: Icon(
+                                    item.icon,
+                                    size: 19,
+                                    color: active
+                                        ? AppColors.electricLime
+                                        : AppColors.textOnDark.withValues(
+                                            alpha: 0.62,
+                                          ),
                                   ),
+                                ),
+                                const SizedBox(height: 2.5),
+                                AnimatedContainer(
+                                  duration: dur,
+                                  curve: AppMotion.easeStandard,
+                                  width: active ? 4 : 0,
+                                  height: active ? 4 : 0,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.electricLime,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: AnimatedDefaultTextStyle(
-                              duration: dur,
-                              curve: AppMotion.easeStandard,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: active
-                                    ? AppColors.forestGreen
-                                    : AppColors.textSecondary,
-                                letterSpacing: -0.1,
-                              ),
-                              child: Text(item.label, maxLines: 1),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    }),
                   ),
-                );
-              }),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -173,7 +173,7 @@ class FloatingBottomNavBar extends StatelessWidget {
 }
 
 /// Refined warm-white side navigation rail for wide tablet/desktop layouts
-/// (>= 960px), with smooth active background transition and lime dot.
+/// (>= 960px), keeping visual harmony with the Forest Green & Electric Lime identity.
 class AppSideNavRail extends StatelessWidget {
   const AppSideNavRail({
     super.key,
@@ -191,11 +191,11 @@ class AppSideNavRail extends StatelessWidget {
     final dur = AppMotion.duration(context, AppMotion.fast);
 
     return Container(
-      width: 220,
+      width: 224,
       decoration: const BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.forestGreen,
         border: Border(
-          right: BorderSide(color: AppColors.border, width: 1),
+          right: BorderSide(color: AppColors.borderOnDark, width: 1),
         ),
       ),
       child: SafeArea(
@@ -212,24 +212,24 @@ class AppSideNavRail extends StatelessWidget {
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(10),
                       child: Image.asset(
                         AppConstants.appLogoAsset,
-                        width: 30,
-                        height: 30,
+                        width: 32,
+                        height: 32,
                         fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
                         AppConstants.appName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: AppColors.textOnDark,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -245,8 +245,8 @@ class AppSideNavRail extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.9,
-                    color: AppColors.textDisabled,
+                    letterSpacing: 1.0,
+                    color: AppColors.textOnDarkMuted,
                   ),
                 ),
               ),
@@ -255,38 +255,38 @@ class AppSideNavRail extends StatelessWidget {
                 final item = items[index];
                 final active = index == selectedIndex;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
+                  padding: const EdgeInsets.only(bottom: 3),
                   child: Semantics(
                     button: true,
                     selected: active,
                     label: item.label,
                     child: InkWell(
                       onTap: () => onSelect(index),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       child: AnimatedContainer(
                         duration: dur,
                         curve: AppMotion.easeStandard,
-                        constraints: const BoxConstraints(minHeight: 42),
+                        constraints: const BoxConstraints(minHeight: 44),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+                          horizontal: 12,
+                          vertical: 9,
                         ),
                         decoration: BoxDecoration(
                           color: active
-                              ? AppColors.limeTint
+                              ? AppColors.forestSurfaceElevated
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               item.icon,
-                              size: 18,
+                              size: 18.5,
                               color: active
-                                  ? AppColors.forestGreen
-                                  : AppColors.textSecondary,
+                                  ? AppColors.electricLime
+                                  : AppColors.textOnDarkMuted,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 11),
                             Expanded(
                               child: AnimatedDefaultTextStyle(
                                 duration: dur,
@@ -297,8 +297,8 @@ class AppSideNavRail extends StatelessWidget {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: active
-                                      ? AppColors.forestGreen
-                                      : AppColors.textSecondary,
+                                      ? AppColors.textOnDark
+                                      : AppColors.textOnDarkMuted,
                                   letterSpacing: -0.1,
                                 ),
                                 child: Text(item.label),
@@ -325,22 +325,28 @@ class AppSideNavRail extends StatelessWidget {
                 );
               }),
               const Spacer(),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                child: Row(
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.deepGreen,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderOnDark),
+                ),
+                child: const Row(
                   children: [
                     Icon(
                       FLucideIcons.shieldCheck,
-                      size: 14,
-                      color: AppColors.success,
+                      size: 15,
+                      color: AppColors.softLime,
                     ),
-                    SizedBox(width: 7),
+                    SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Stored privately offline',
+                        '100% offline\nPrivate on device',
                         style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: AppColors.textOnDarkMuted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
