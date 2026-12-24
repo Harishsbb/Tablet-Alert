@@ -30,10 +30,8 @@ const List<AppNavItem> kPrimaryNavItems = [
   AppNavItem(label: 'Profile', icon: FLucideIcons.user),
 ];
 
-/// Distinctive deep-green floating bottom navigation pill inspired by the
-/// Organic Clinical Minimalism reference: muted white inactive icons, sleek
-/// Electric Lime active indicator, smooth sliding pill transition, and compact
-/// height so content stays spacious.
+/// Slim, sculpted deep-green floating bottom navigation pill (52dp height)
+/// that preserves maximum screen space for clinical content.
 class FloatingBottomNavBar extends StatelessWidget {
   const FloatingBottomNavBar({
     super.key,
@@ -65,36 +63,35 @@ class FloatingBottomNavBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          6,
-          AppSpacing.md,
-          bottomInset > 0 ? 4 : 12,
+          20,
+          4,
+          20,
+          bottomInset > 0 ? 4 : 10,
         ),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: 420),
             child: Container(
-              height: 60,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               decoration: BoxDecoration(
                 color: AppColors.forestGreen,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(26),
                 border: Border.all(
                   color: AppColors.borderOnDark,
                   width: 1,
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x241D3028),
-                    blurRadius: 18,
-                    offset: Offset(0, 6),
+                    color: Color(0x221D3028),
+                    blurRadius: 14,
+                    offset: Offset(0, 5),
                   ),
                 ],
               ),
               child: Stack(
                 children: [
-                  // Smooth sliding active rounded pill behind active destination
                   AnimatedAlign(
                     duration: dur,
                     curve: AppMotion.easeStandard,
@@ -103,10 +100,10 @@ class FloatingBottomNavBar extends StatelessWidget {
                       widthFactor: 1 / count,
                       heightFactor: 1.0,
                       child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
                         decoration: BoxDecoration(
                           color: AppColors.forestSurfaceElevated,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                       ),
                     ),
@@ -124,38 +121,38 @@ class FloatingBottomNavBar extends StatelessWidget {
                           child: Tooltip(
                             message: item.label,
                             child: InkWell(
-                            onTap: () => _handleTap(index),
-                            borderRadius: BorderRadius.circular(22),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                AnimatedScale(
-                                  scale: active ? 1.08 : 1.0,
-                                  duration: dur,
-                                  curve: AppMotion.easeStandard,
-                                  child: Icon(
-                                    item.icon,
-                                    size: 19,
-                                    color: active
-                                        ? AppColors.electricLime
-                                        : AppColors.textOnDark.withValues(
-                                            alpha: 0.62,
-                                          ),
+                              onTap: () => _handleTap(index),
+                              borderRadius: BorderRadius.circular(20),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  AnimatedScale(
+                                    scale: active ? 1.08 : 1.0,
+                                    duration: dur,
+                                    curve: AppMotion.easeStandard,
+                                    child: Icon(
+                                      item.icon,
+                                      size: 18,
+                                      color: active
+                                          ? AppColors.electricLime
+                                          : AppColors.textOnDark.withValues(
+                                              alpha: 0.62,
+                                            ),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2.5),
-                                AnimatedContainer(
-                                  duration: dur,
-                                  curve: AppMotion.easeStandard,
-                                  width: active ? 4 : 0,
-                                  height: active ? 4 : 0,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.electricLime,
-                                    shape: BoxShape.circle,
+                                  const SizedBox(height: 2),
+                                  AnimatedContainer(
+                                    duration: dur,
+                                    curve: AppMotion.easeStandard,
+                                    width: active ? 4 : 0,
+                                    height: active ? 4 : 0,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.electricLime,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -172,8 +169,8 @@ class FloatingBottomNavBar extends StatelessWidget {
   }
 }
 
-/// Refined warm-white side navigation rail for wide tablet/desktop layouts
-/// (>= 960px), keeping visual harmony with the Forest Green & Electric Lime identity.
+/// Refined Forest-green side navigation rail for wide tablet/desktop layouts
+/// (>= 960px), keeping visual harmony with the floating pill navigation.
 class AppSideNavRail extends StatelessWidget {
   const AppSideNavRail({
     super.key,

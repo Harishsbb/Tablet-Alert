@@ -216,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         .toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 92),
+      padding: const EdgeInsets.only(bottom: 108),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -255,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           children: [
                             SubtleEntrance(
                               child: DailyMedicationSummary(
+                                parentName: _selectedParent,
                                 todaysMedicines: todaysMedicines,
                                 totalDosesCount: totalDoses,
                                 now: _now,
@@ -426,9 +427,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.md,
-              topInset + AppSpacing.md,
+              topInset + 14,
               AppSpacing.md,
-              AppSpacing.lg,
+              16,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -541,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             iconActions,
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: 12),
                         switcher,
                       ],
                     );
@@ -591,7 +592,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              92,
+              108,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -703,7 +704,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              92,
+              108,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -884,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              92,
+              108,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -980,7 +981,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.md,
-              92,
+              108,
             ),
             child: Center(
               child: ConstrainedBox(

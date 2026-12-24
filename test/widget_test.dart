@@ -91,7 +91,7 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.textContaining("Mom's care plan"), findsOneWidget);
-      expect(find.text("Mom's Prescription"), findsOneWidget);
+      expect(find.text("MOM'S PRESCRIPTION"), findsOneWidget);
       expect(find.text("TODAY'S TIMELINE"), findsOneWidget);
       expect(find.textContaining('Morning'), findsWidgets);
       expect(find.textContaining('Evening'), findsWidgets);
@@ -120,7 +120,7 @@ void main() {
       await tester.tap(find.text('Dad'));
       await tester.pumpAndSettle();
       expect(find.textContaining("Dad's care plan"), findsOneWidget);
-      expect(find.text("Dad's Prescription"), findsOneWidget);
+      expect(find.text("DAD'S PRESCRIPTION"), findsOneWidget);
       expect(find.text('DILNIP 20MG'), findsNothing);
       await tester.ensureVisible(find.text('Dental Checkup'));
       expect(find.text('Dental Checkup'), findsOneWidget);

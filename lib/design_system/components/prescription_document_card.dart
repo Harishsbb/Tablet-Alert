@@ -7,8 +7,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/rx_image.dart';
 
-/// Refined prescription document strip — flat hairline container with crisp
-/// thumbnail previews and quiet inline actions.
+/// Compact, sage-tinted prescription document strip that stays distinct from
+/// white content rows and never crowds the viewport when empty.
 class PrescriptionDocumentCard extends StatelessWidget {
   const PrescriptionDocumentCard({
     super.key,
@@ -40,8 +40,8 @@ class PrescriptionDocumentCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                "$parentName's Prescription",
-                style: AppTypography.subtitle,
+                "$parentName's Prescription".toUpperCase(),
+                style: AppTypography.eyebrow,
               ),
             ),
             if (hasRx)
@@ -49,20 +49,20 @@ class PrescriptionDocumentCard extends StatelessWidget {
                 onTap: onShowAddSheet,
                 borderRadius: BorderRadius.circular(8),
                 child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         FLucideIcons.plus,
-                        size: 14,
+                        size: 13.5,
                         color: AppColors.forestGreen,
                       ),
                       SizedBox(width: 3),
                       Text(
                         'Add page',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.forestGreen,
                         ),
@@ -76,10 +76,10 @@ class PrescriptionDocumentCard extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.border),
           ),
           child: hasRx
@@ -87,7 +87,7 @@ class PrescriptionDocumentCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: SizedBox(
-                        height: 62,
+                        height: 58,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: pagePaths.length,
@@ -99,12 +99,12 @@ class PrescriptionDocumentCard extends StatelessWidget {
                               onTap: () => onViewPage(index),
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                width: 52,
-                                height: 62,
+                                width: 48,
+                                height: 58,
                                 decoration: BoxDecoration(
                                   color: isPdf
                                       ? AppColors.errorBg
-                                      : AppColors.surfaceMuted,
+                                      : AppColors.surface,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: AppColors.border),
                                 ),
@@ -117,14 +117,14 @@ class PrescriptionDocumentCard extends StatelessWidget {
                                           children: [
                                             Icon(
                                               FLucideIcons.fileText,
-                                              size: 18,
+                                              size: 16,
                                               color: AppColors.error,
                                             ),
-                                            SizedBox(height: 2),
+                                            SizedBox(height: 1),
                                             Text(
                                               'PDF',
                                               style: TextStyle(
-                                                fontSize: 9.5,
+                                                fontSize: 9,
                                                 fontWeight: FontWeight.w800,
                                                 color: AppColors.error,
                                               ),
@@ -133,8 +133,8 @@ class PrescriptionDocumentCard extends StatelessWidget {
                                         )
                                       : RxImage(
                                           path: itemPath,
-                                          width: 52,
-                                          height: 62,
+                                          width: 48,
+                                          height: 58,
                                           fit: BoxFit.cover,
                                         ),
                                 ),
@@ -146,7 +146,6 @@ class PrescriptionDocumentCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     FButton(
-                      variant: .outline,
                       size: .sm,
                       onPress: () => onViewPage(0),
                       prefix: const Icon(FLucideIcons.eye, size: 14),
@@ -161,34 +160,61 @@ class PrescriptionDocumentCard extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Upload once — linked to all of $parentName’s tablets.',
-                      style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    Row(
                       children: [
-                        FButton(
-                          variant: .outline,
-                          size: .sm,
-                          onPress: onAddFromGallery,
-                          prefix: const Icon(FLucideIcons.image, size: 14),
-                          child: const Text('Gallery'),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Icon(
+                            FLucideIcons.fileText,
+                            size: 16,
+                            color: AppColors.forestGreen,
+                          ),
                         ),
-                        FButton(
-                          size: .sm,
-                          onPress: onAddFromCamera,
-                          prefix: const Icon(FLucideIcons.camera, size: 14),
-                          child: const Text('Camera'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Upload once — linked to all of $parentName’s tablets',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         ),
-                        FButton(
-                          variant: .outline,
-                          size: .sm,
-                          onPress: onAddPdf,
-                          prefix: const Icon(FLucideIcons.fileUp, size: 14),
-                          child: const Text('Insert PDF'),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _RxActionChip(
+                            icon: FLucideIcons.image,
+                            label: 'Gallery',
+                            onTap: onAddFromGallery,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _RxActionChip(
+                            icon: FLucideIcons.camera,
+                            label: 'Camera',
+                            primary: true,
+                            onTap: onAddFromCamera,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _RxActionChip(
+                            icon: FLucideIcons.fileUp,
+                            label: 'Insert PDF',
+                            onTap: onAddPdf,
+                          ),
                         ),
                       ],
                     ),
@@ -196,6 +222,68 @@ class PrescriptionDocumentCard extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _RxActionChip extends StatelessWidget {
+  const _RxActionChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: primary ? AppColors.forestGreen : AppColors.surface,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: primary ? AppColors.forestGreen : AppColors.border,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: primary
+                      ? AppColors.electricLime
+                      : AppColors.forestGreen,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: primary
+                        ? AppColors.textOnDark
+                        : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
