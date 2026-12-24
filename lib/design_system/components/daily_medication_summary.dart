@@ -7,6 +7,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
 import '../../utils/date_utils.dart';
+import '../motion/app_motion.dart';
 
 /// A single scheduled dose entry rendered inside Today's Medication Timeline.
 class _TimelineDose {
@@ -225,11 +226,12 @@ class _NextDoseFocalCard extends StatelessWidget {
       label: dose == null
           ? 'No medications scheduled today. Tap to add a medicine.'
           : 'Next dose: ${dose.medicine.medicineName}, ${dose.medicine.dosage}, at ${AppDateUtils.formatMinutes(dose.minutes)}',
-      child: Material(
-        color: AppColors.forestGreen,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+      child: PressScale(
+        child: Material(
+          color: AppColors.forestGreen,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -281,13 +283,16 @@ class _NextDoseFocalCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '$totalDoses ${totalDoses == 1 ? 'dose' : 'doses'} today',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textOnDarkMuted,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                    AnimatedCounter(
+                      value: totalDoses,
+                      builder: (context, count) => Text(
+                        '$count ${count == 1 ? 'dose' : 'doses'} today',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textOnDarkMuted,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
@@ -377,6 +382,7 @@ class _NextDoseFocalCard extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -403,14 +409,17 @@ class _InlineSlotStat extends StatelessWidget {
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                '$count $label',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textOnDark,
-                  fontFeatures: [FontFeature.tabularFigures()],
+              child: AnimatedCounter(
+                value: count,
+                builder: (context, val) => Text(
+                  '$val $label',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textOnDark,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

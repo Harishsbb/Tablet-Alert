@@ -89,7 +89,8 @@ void main() {
       await tester.pumpWidget(const MomDadHealthReminderApp());
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.textContaining(AppConstants.appName), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Mom's care plan"), findsOneWidget);
       expect(find.text("Mom's Prescription"), findsOneWidget);
       expect(find.text("TODAY'S TIMELINE"), findsOneWidget);
       expect(find.textContaining('Morning'), findsWidgets);
@@ -104,18 +105,23 @@ void main() {
 
       // Switch to Medications tab and verify clean layout without clipping or Mark Taken.
       await tester.tap(find.text('Medications'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(find.text('DILNIP 20MG'), findsOneWidget);
       expect(find.text('ETILOF CR 1.5MG'), findsOneWidget);
       expect(find.text('Mark Taken'), findsNothing);
 
-      // Switch to Dad tab and verify Dad's prescription & checkup separation.
+      // Switch back to Home, test Mom → Dad → Mom → Dad rapid switching!
       await tester.tap(find.text('Home'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.ensureVisible(find.text('Dad'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Dad'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.text('Mom'));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.text('Dad'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Dad's care plan"), findsOneWidget);
       expect(find.text("Dad's Prescription"), findsOneWidget);
+      expect(find.text('DILNIP 20MG'), findsNothing);
       await tester.ensureVisible(find.text('Dental Checkup'));
       expect(find.text('Dental Checkup'), findsOneWidget);
 
@@ -130,7 +136,7 @@ void main() {
 
       // Open Reminders tab and verify Medicine Reminders view renders.
       await tester.tap(find.text('Reminders'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(find.text('Medicine Reminders'), findsOneWidget);
       expect(find.text('UPCOMING ALERTS'), findsOneWidget);
     },

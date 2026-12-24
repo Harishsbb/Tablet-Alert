@@ -12,6 +12,7 @@ import '../design_system/components/prescription_document_card.dart';
 import '../design_system/components/refill_countdown_card.dart';
 import '../design_system/components/reminder_timeline_item.dart';
 import '../design_system/components/responsive_bottom_nav.dart';
+import '../design_system/motion/app_motion.dart';
 import '../models/checkup.dart';
 import '../models/medicine.dart';
 import '../services/data_transfer_service.dart';
@@ -109,19 +110,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final content = AnimatedBuilder(
           animation: listenable,
           builder: (context, _) {
+            final Widget tabView;
             switch (_navIndex) {
               case 1:
-                return _buildMedicationsTab(db);
+                tabView = KeyedSubtree(
+                  key: const ValueKey('tab_medications'),
+                  child: _buildMedicationsTab(db),
+                );
+                break;
               case 2:
-                return _buildCheckupsTab(db);
+                tabView = KeyedSubtree(
+                  key: const ValueKey('tab_checkups'),
+                  child: _buildCheckupsTab(db),
+                );
+                break;
               case 3:
-                return _buildRemindersTab(db);
+                tabView = KeyedSubtree(
+                  key: const ValueKey('tab_reminders'),
+                  child: _buildRemindersTab(db),
+                );
+                break;
               case 4:
-                return _buildProfileTab(db);
+                tabView = KeyedSubtree(
+                  key: const ValueKey('tab_profile'),
+                  child: _buildProfileTab(db),
+                );
+                break;
               case 0:
               default:
-                return _buildHomeDashboardTab(db);
+                tabView = KeyedSubtree(
+                  key: const ValueKey('tab_home'),
+                  child: _buildHomeDashboardTab(db),
+                );
             }
+
+            final tabDur = AppMotion.duration(context, AppMotion.fast);
+            if (tabDur == Duration.zero) return tabView;
+            return AnimatedSwitcher(
+              duration: tabDur,
+              switchInCurve: AppMotion.easeStandard,
+              switchOutCurve: Curves.easeInCubic,
+              child: tabView,
+            );
           },
         );
 
@@ -209,125 +239,151 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     const SizedBox(height: AppSpacing.sm),
                   ],
 
-                  // Responsive 2-column editorial layout on tablet/web
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide =
-                          constraints.maxWidth >= AppSpacing.tabletBreakpoint + 80;
+                  // Coordinated atomic patient transition for ALL dashboard data
+                  PatientContentTransition(
+                    patientKey: _selectedParent,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide =
+                            constraints.maxWidth >=
+                            AppSpacing.tabletBreakpoint + 80;
 
-                      final primaryColumn = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          DailyMedicationSummary(
-                            todaysMedicines: todaysMedicines,
-                            totalDosesCount: totalDoses,
-                            now: _now,
-                            onTapMedicine: _openMedicineDetails,
-                            onViewAll: () => setState(() => _navIndex = 1),
-                            onAddMedicine: _openAddMedicine,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          RefillCountdownCard(
-                            endingSoon: endingSoonMedicines,
-                            referenceDate: today,
-                            onTapMedicine: _openMedicineDetails,
-                            onViewAll: () => setState(() {
-                              _reminderFilter = 'Expiry';
-                              _navIndex = 3;
-                            }),
-                          ),
-                        ],
-                      );
-
-                      final secondaryColumn = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionEyebrow(label: 'Upcoming checkup'),
-                          const SizedBox(height: AppSpacing.xs),
-                          _NextCheckupRow(
-                            checkup: nextCheckup,
-                            parentName: _selectedParent,
-                            referenceDate: _now,
-                            onTap: () => nextCheckup != null
-                                ? _openEditCheckup(nextCheckup)
-                                : _openAddCheckup(),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          PrescriptionDocumentCard(
-                            parentName: _selectedParent,
-                            pagePaths: rxPages,
-                            onViewPage: (index) => _openParentPrescriptionViewer(
-                              rxPages,
-                              initialIndex: index,
-                            ),
-                            onAddFromGallery: () =>
-                                _addPrescriptionPages(source: 'gallery'),
-                            onAddFromCamera: () =>
-                                _addPrescriptionPages(source: 'camera'),
-                            onAddPdf: () => _addPrescriptionPages(source: 'pdf'),
-                            onShowAddSheet: _showAddPrescriptionPageSheet,
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          const SectionEyebrow(label: 'Quick actions'),
-                          const SizedBox(height: AppSpacing.xs),
-                          SizedBox(
-                            height: AppSpacing.buttonHeight,
-                            child: ElevatedButton.icon(
-                              onPressed: _showAddOptionsSheet,
-                              icon: const Icon(FLucideIcons.plus, size: 18),
-                              label: const Text('Add Medicine / Checkup'),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Wrap(
-                            spacing: AppSpacing.xs,
-                            runSpacing: AppSpacing.xs,
-                            children: [
-                              FButton(
-                                variant: .outline,
-                                size: .sm,
-                                onPress: _triggerTestNotification,
-                                prefix: const Icon(
-                                  FLucideIcons.bellRing,
-                                  size: 14,
-                                ),
-                                child: const Text('Test Notification'),
-                              ),
-                              FButton(
-                                variant: .outline,
-                                size: .sm,
-                                onPress: _showDataAndPdfSheet,
-                                prefix: const Icon(
-                                  FLucideIcons.fileText,
-                                  size: 14,
-                                ),
-                                child: const Text('PDF / Backup Data'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      );
-
-                      if (isWide) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        final primaryColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(flex: 11, child: primaryColumn),
-                            const SizedBox(width: AppSpacing.xl),
-                            Expanded(flex: 9, child: secondaryColumn),
+                            SubtleEntrance(
+                              child: DailyMedicationSummary(
+                                todaysMedicines: todaysMedicines,
+                                totalDosesCount: totalDoses,
+                                now: _now,
+                                onTapMedicine: _openMedicineDetails,
+                                onViewAll: () => setState(() => _navIndex = 1),
+                                onAddMedicine: _openAddMedicine,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            SubtleEntrance(
+                              delay: AppMotion.staggerStep,
+                              child: RefillCountdownCard(
+                                endingSoon: endingSoonMedicines,
+                                referenceDate: today,
+                                onTapMedicine: _openMedicineDetails,
+                                onViewAll: () => setState(() {
+                                  _reminderFilter = 'Expiry';
+                                  _navIndex = 3;
+                                }),
+                              ),
+                            ),
                           ],
                         );
-                      }
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          primaryColumn,
-                          const SizedBox(height: AppSpacing.lg),
-                          secondaryColumn,
-                        ],
-                      );
-                    },
+                        final secondaryColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SubtleEntrance(
+                              delay: AppMotion.staggerStep * 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SectionEyebrow(
+                                    label: 'Upcoming checkup',
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  _NextCheckupRow(
+                                    checkup: nextCheckup,
+                                    parentName: _selectedParent,
+                                    referenceDate: _now,
+                                    onTap: () => nextCheckup != null
+                                        ? _openEditCheckup(nextCheckup)
+                                        : _openAddCheckup(),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            SubtleEntrance(
+                              delay: AppMotion.staggerStep * 3,
+                              child: PrescriptionDocumentCard(
+                                parentName: _selectedParent,
+                                pagePaths: rxPages,
+                                onViewPage: (index) =>
+                                    _openParentPrescriptionViewer(
+                                      rxPages,
+                                      initialIndex: index,
+                                    ),
+                                onAddFromGallery: () =>
+                                    _addPrescriptionPages(source: 'gallery'),
+                                onAddFromCamera: () =>
+                                    _addPrescriptionPages(source: 'camera'),
+                                onAddPdf: () =>
+                                    _addPrescriptionPages(source: 'pdf'),
+                                onShowAddSheet: _showAddPrescriptionPageSheet,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            const SectionEyebrow(label: 'Quick actions'),
+                            const SizedBox(height: AppSpacing.xs),
+                            PressScale(
+                              child: SizedBox(
+                                height: AppSpacing.buttonHeight,
+                                child: ElevatedButton.icon(
+                                  onPressed: _showAddOptionsSheet,
+                                  icon: const Icon(FLucideIcons.plus, size: 18),
+                                  label: const Text('Add Medicine / Checkup'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                FButton(
+                                  variant: .outline,
+                                  size: .sm,
+                                  onPress: _triggerTestNotification,
+                                  prefix: const Icon(
+                                    FLucideIcons.bellRing,
+                                    size: 14,
+                                  ),
+                                  child: const Text('Test Notification'),
+                                ),
+                                FButton(
+                                  variant: .outline,
+                                  size: .sm,
+                                  onPress: _showDataAndPdfSheet,
+                                  prefix: const Icon(
+                                    FLucideIcons.fileText,
+                                    size: 14,
+                                  ),
+                                  child: const Text('PDF / Backup Data'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+
+                        if (isWide) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 11, child: primaryColumn),
+                              const SizedBox(width: AppSpacing.xl),
+                              Expanded(flex: 9, child: secondaryColumn),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            primaryColumn,
+                            const SizedBox(height: AppSpacing.lg),
+                            secondaryColumn,
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -369,11 +425,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    '${AppConstants.appName} · ${AppDateUtils.formatChipDate(_now)}',
-                    style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  PatientContentTransition(
+                    patientKey: 'subtitle_$_selectedParent',
+                    offsetY: 3,
+                    child: Text(
+                      "$_selectedParent's care plan · ${AppDateUtils.formatChipDate(_now)}",
+                      style: AppTypography.bodyMuted.copyWith(fontSize: 12.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -494,36 +554,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onSelect: (f) => setState(() => _medFilter = f),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (filtered.isEmpty)
-                      AccessibleEmptyState(
-                        icon: FLucideIcons.pill,
-                        title: 'No matching medicines for $_selectedParent',
-                        subtitle:
-                            'Add a medicine with Morning, Evening, or Night timings.',
-                        actionLabel: 'Add Medicine',
-                        onAction: _openAddMedicine,
-                      )
-                    else
-                      GroupedListContainer(
-                        children: filtered.map((med) {
-                          final effectiveRxPages = db
-                              .getEffectivePrescriptionPaths(med)
-                              .where((p) => ImageService.instance.imageExists(p))
-                              .toList();
-                          return MedicineCard(
-                            medicine: med,
-                            referenceDate: _now,
-                            grouped: true,
-                            onTapDetails: () => _openMedicineDetails(med),
-                            onViewPrescription: effectiveRxPages.isEmpty
-                                ? null
-                                : () => _openPrescriptionPaths(
-                                      effectiveRxPages,
-                                      "$_selectedParent's Prescription",
-                                    ),
-                          );
-                        }).toList(),
-                      ),
+                    PatientContentTransition(
+                      patientKey: '${_selectedParent}_$_medFilter',
+                      child: filtered.isEmpty
+                          ? AccessibleEmptyState(
+                              icon: FLucideIcons.pill,
+                              title: 'No matching medicines for $_selectedParent',
+                              subtitle:
+                                  'Add a medicine with Morning, Evening, or Night timings.',
+                              actionLabel: 'Add Medicine',
+                              onAction: _openAddMedicine,
+                            )
+                          : GroupedListContainer(
+                              children: filtered.map((med) {
+                                final effectiveRxPages = db
+                                    .getEffectivePrescriptionPaths(med)
+                                    .where(
+                                      (p) => ImageService.instance.imageExists(p),
+                                    )
+                                    .toList();
+                                return MedicineCard(
+                                  medicine: med,
+                                  referenceDate: _now,
+                                  grouped: true,
+                                  onTapDetails: () => _openMedicineDetails(med),
+                                  onViewPrescription: effectiveRxPages.isEmpty
+                                      ? null
+                                      : () => _openPrescriptionPaths(
+                                            effectiveRxPages,
+                                            "$_selectedParent's Prescription",
+                                          ),
+                                );
+                              }).toList(),
+                            ),
+                    ),
                   ],
                 ),
               ),
@@ -595,42 +659,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           setState(() => _selectedParent = parent),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (allCheckups.isEmpty)
-                      AccessibleEmptyState(
-                        icon: FLucideIcons.calendarDays,
-                        title: 'No doctor checkups for $_selectedParent',
-                        subtitle:
-                            'Add an appointment for automatic 3-day, 1-day, and same-day reminders.',
-                        actionLabel: 'Add Checkup',
-                        onAction: _openAddCheckup,
-                      )
-                    else ...[
-                      if (upcoming.isNotEmpty) ...[
-                        const SectionEyebrow(label: 'Upcoming'),
-                        const SizedBox(height: AppSpacing.xs),
-                        ...upcoming.map(
-                          (c) => CheckupCard(
-                            checkup: c,
-                            referenceDate: _now,
-                            onEdit: () => _openEditCheckup(c),
-                            onDelete: () => _confirmDeleteCheckup(c),
-                          ),
-                        ),
-                      ],
-                      if (past.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        const SectionEyebrow(label: 'Past appointments'),
-                        const SizedBox(height: AppSpacing.xs),
-                        ...past.map(
-                          (c) => CheckupCard(
-                            checkup: c,
-                            referenceDate: _now,
-                            onEdit: () => _openEditCheckup(c),
-                            onDelete: () => _confirmDeleteCheckup(c),
-                          ),
-                        ),
-                      ],
-                    ],
+                    PatientContentTransition(
+                      patientKey: 'checkups_$_selectedParent',
+                      child: allCheckups.isEmpty
+                          ? AccessibleEmptyState(
+                              icon: FLucideIcons.calendarDays,
+                              title: 'No doctor checkups for $_selectedParent',
+                              subtitle:
+                                  'Add an appointment for automatic 3-day, 1-day, and same-day reminders.',
+                              actionLabel: 'Add Checkup',
+                              onAction: _openAddCheckup,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (upcoming.isNotEmpty) ...[
+                                  const SectionEyebrow(label: 'Upcoming'),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  ...upcoming.map(
+                                    (c) => CheckupCard(
+                                      checkup: c,
+                                      referenceDate: _now,
+                                      onEdit: () => _openEditCheckup(c),
+                                      onDelete: () => _confirmDeleteCheckup(c),
+                                    ),
+                                  ),
+                                ],
+                                if (past.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.md),
+                                  const SectionEyebrow(
+                                    label: 'Past appointments',
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  ...past.map(
+                                    (c) => CheckupCard(
+                                      checkup: c,
+                                      referenceDate: _now,
+                                      onEdit: () => _openEditCheckup(c),
+                                      onDelete: () => _confirmDeleteCheckup(c),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                    ),
                   ],
                 ),
               ),
@@ -1507,7 +1579,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     int initialIndex = 0,
   }) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => PrescriptionViewScreen(
           imagePaths: paths,
           initialIndex: initialIndex,
@@ -1522,7 +1594,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openPrescriptionPaths(List<String> paths, String title) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => PrescriptionViewScreen(
           imagePaths: paths,
           title: title,
@@ -1586,7 +1658,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openAddMedicine() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => AddMedicineScreen(initialParent: _selectedParent),
       ),
     );
@@ -1594,7 +1666,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openMedicineDetails(Medicine medicine) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => MedicineDetailsScreen(medicineId: medicine.id),
       ),
     );
@@ -1602,7 +1674,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openAddCheckup() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => AddCheckupScreen(initialParent: _selectedParent),
       ),
     );
@@ -1610,7 +1682,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openEditCheckup(Checkup checkup) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ClinicalPageRoute<void>(
         builder: (_) => AddCheckupScreen(
           initialParent: checkup.parentName,
           existingCheckup: checkup,
